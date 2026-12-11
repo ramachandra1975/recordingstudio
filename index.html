@@ -2282,13 +2282,28 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 const $=s=>document.querySelector(s);
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e};
 /* Save to computer: native Save dialog (choose Desktop) where supported, else Downloads folder */
+function browserTip(){const u=navigator.userAgent;
+  if(navigator.brave)return 'To choose Desktop or another drive: open brave://settings/downloads and turn on "Ask where to save each file before downloading".';
+  if(/Firefox|FxiOS/.test(u))return 'To choose Desktop or another drive: Firefox Settings, General, Downloads, turn on "Always ask you where to save files".';
+  if(/iPhone|iPad/.test(u))return 'The file goes to the Files app, usually in Downloads. You can move it from there.';
+  if(/Android/.test(u))return 'The file goes to Downloads. Your browser\'s download settings may let it ask where to save.';
+  if(/Safari/.test(u)&&!/Chrome|Chromium|Edg|OPR/.test(u))return 'To choose Desktop or another drive: Safari Settings, General, File download location, "Ask for each download".';
+  return 'To choose Desktop or another drive: in your browser download settings, turn on the option to ask where to save each file.'}
+function askSaveName(name){return new Promise(res=>{const ext=(name.match(/\.[^.]+$/)||[''])[0],input=el('input',{id:'saname',value:name,style:'width:100%;padding:8px;font:14px system-ui;box-sizing:border-box'}),
+  o=el('div',{id:'saveas',style:'position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:99999;padding:12px'});
+  const done=v=>{o.remove();if(v!==null){v=v.trim().replace(/[\\/:*?"<>|]/g,'-');if(v&&ext&&!v.toLowerCase().endsWith(ext.toLowerCase()))v+=ext;if(!v)v=null}res(v)};
+  input.onkeydown=e=>{if(e.key==='Enter')done(input.value);if(e.key==='Escape')done(null);e.stopPropagation()};
+  o.append(el('div',{style:'background:#fff;color:#111;padding:18px;border-radius:8px;max-width:440px;width:100%;font:14px system-ui'},el('b',{textContent:'Save As',style:'font-size:16px'}),el('p',{textContent:'File name'}),input,el('p',{textContent:browserTip(),style:'color:#444;font-size:13px'}),
+    el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{textContent:'Cancel',onclick:()=>done(null),style:'padding:8px 14px'}),el('button',{id:'saok',textContent:'Save',onclick:()=>done(input.value),style:'padding:8px 18px;font-weight:600'}))));
+  document.body.append(o);input.focus();input.setSelectionRange(0,name.length-ext.length)})}
 async function saveFile(name,blob){
   if(window.showSaveFilePicker && window.top===window){
-    try{const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(blob);await w.close();toast('Saved '+name);return}
+    try{const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(blob);await w.close();toast('Saved '+h.name);return}
     catch(e){if(e.name==='AbortError')return}
   }
-  const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(name+' sent to your Downloads folder');
+  const n=await askSaveName(name);if(!n)return;
+  const a=el('a',{href:URL.createObjectURL(blob),download:n});document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(n+' was sent to your browser downloads.');
 }
 function toast(m){let t=$('#toast');if(!t){t=el('div',{id:'toast'});document.body.append(t)}t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
 function pickFile(accept,cb){const i=el('input',{type:'file',accept});i.onchange=()=>i.files[0]&&cb(i.files[0]);i.click()}
@@ -2636,11 +2651,11 @@ async function startRec(){if(rec)return;if(!window.MediaRecorder)return toast('T
   cues=[];interim='';recStart=performance.now();pausedAt=0;pausedTotal=0;rec.start(1000);if(sub.on&&SR()&&!listening)startSpeech();
   $('#recbtn').textContent='■ Stop';$('#pausebtn').disabled=false}
 function stopRec(){if(!rec)return;const r=rec,duration=recTime(),list=cues.map(c=>({...c,end:Math.min(c.end,duration)})),burned=sub.on&&sub.burn;
-  r.onstop=()=>{const type=r.mimeType,take={name:'Recording '+(takes.length+1),blob:new Blob(recChunks,{type}),ext:extOf(type),duration,cues:list,burned,style:{...sub}};takes.push(take);takeList();toast(take.name+' is ready. Press Save, or open Edit & export.')};
+  r.onstop=()=>{const type=r.mimeType,take={name:'Recording '+(takes.length+1),blob:new Blob(recChunks,{type}),ext:extOf(type),duration,cues:list,burned,style:{...sub}};takes.push(take);takeList();toast(take.name+' is ready. Press Save to computer, or open Edit & export.')};
   r.stop();rec=null;t0=performance.now();stopSpeech();$('#recbtn').textContent='● Record';$('#pausebtn').disabled=true;$('#pausebtn').textContent='❚❚ Pause'}
 function pauseRec(){if(!rec)return;if(pausedAt){pausedTotal+=performance.now()-pausedAt;pausedAt=0;rec.resume();$('#pausebtn').textContent='❚❚ Pause'}else{pausedAt=performance.now();rec.pause();$('#pausebtn').textContent='▶ Resume'}}
 const takeBox=el('div',{id:'takes'});
-function takeList(){takeBox.replaceChildren(...takes.map(t=>el('div',{className:'cue'},el('b',{textContent:`${t.name} · ${hms(t.duration)} · ${t.ext.toUpperCase()}`}),el('div',{className:'row'},btn('Save',()=>saveFile(t.name+'.'+t.ext,t.blob)),btn('Edit',()=>{tab('edit');openTake(t)}),btn('SRT',()=>saveSubs(t.cues,'srt',t.name))))))}
+function takeList(){takeBox.replaceChildren(...takes.map(t=>el('div',{className:'cue'},el('b',{textContent:`${t.name} · ${hms(t.duration)} · ${t.ext.toUpperCase()}`}),el('div',{className:'row'},btn('Save to computer…',()=>saveFile(t.name+'.'+t.ext,t.blob)),btn('Edit',()=>{tab('edit');openTake(t)}),btn('SRT',()=>saveSubs(t.cues,'srt',t.name))))))}
 addEventListener('beforeunload',e=>{if(rec||takes.length){e.preventDefault();e.returnValue=''}});
 
 /* ================= scenes ================= */
@@ -2671,7 +2686,7 @@ $('#right').append(H4('Sound'),micSel,btn('🎙 Turn on microphone',startMic,'mi
   sel([['right','On the right side'],['bottom','At the bottom'],['top','At the top']],'right',v=>{sub.where=v;relayout()},'where'),fontSel,el('div',{className:'row'},btn('Installed fonts',installedFonts),btn('Font file…',fontFile)),
   range('Size',14,64,1,28,v=>sub.size=v),colour('Text colour','color'),colour('Box colour','box'),range('Box strength',0,1,.05,.65,v=>sub.opacity=v),
   H4('Video settings'),sel(Object.keys(SHAPES).map(k=>[k,'Shape '+k]),'16:9',k=>{if(rec){toast('Stop recording first');return}const [W,H]=SHAPES[k],kx=W/doc.W,ky=H/doc.H;doc.pages.forEach(p=>p.objs.forEach(o=>{o.x*=kx;o.y*=ky;const s=Math.min(kx,ky);o.w*=s;o.h*=s}));doc.W=W;doc.H=H;ed.fit();relayout()},'shape'),resSel,fpsSel,rateSel,fmtSel,
-  H4('Your recordings'),takeBox);
+  H4('Your recordings'),el('small',{textContent:'A recording is only in memory until you press Save to computer. In Chrome and Edge a window opens to pick any folder or drive. Other browsers save to the Downloads folder.'}),takeBox);
 $('#controls').append(btn('● Record',()=>rec?stopRec():startRec(),'recbtn'),btn('❚❚ Pause',pauseRec,'pausebtn'),el('span',{id:'clock',textContent:'0:00'}),btn('📸 Snapshot',()=>{const [w,h]=outSize(doc.W,doc.H,+resSel.value),c=el('canvas',{width:w,height:h});ed.render(c.getContext('2d'),w/doc.W,true);c.toBlob(b=>saveFile('snapshot.png',b))}),
   btn('Save subtitles .srt',()=>saveSubs(cues.length?cues:takes.at(-1)?.cues||[],'srt','subtitles')),btn('.vtt',()=>saveSubs(cues.length?cues:takes.at(-1)?.cues||[],'vtt','subtitles')),btn('.txt',()=>saveSubs(cues.length?cues:takes.at(-1)?.cues||[],'txt','transcript')),
   el('span',{textContent:'Keys: R record · P pause · 1–9 scenes',style:'margin-left:auto;color:#666'}));
