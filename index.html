@@ -38,6 +38,11 @@ aside details>summary{cursor:pointer;font-size:12px;text-transform:uppercase;col
 aside details>summary::-webkit-details-marker{display:none}aside details>summary::before{content:'▸ '}aside details[open]>summary::before{content:'▾ '}
 .fxbox details>summary{text-transform:none;font-weight:600;color:#222;margin:6px 0 2px}.fxbox.off{opacity:.55}
 header{display:flex;align-items:center;gap:6px}header .sidebtn{margin-left:auto;font-size:12px;padding:4px 8px}header .sidebtn~.sidebtn{margin-left:0}
+
+#swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:4px 0}#swatches button{height:22px;padding:0;margin:0;border:1px solid #bbb;border-radius:3px;cursor:pointer}
+aside input[type=color]{width:46px;height:26px;padding:0;margin-left:auto;border:1px solid #bbb;background:none}
+.stage{position:relative}#emptybox{position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:8px;background:#fffffff2;padding:18px 22px;border-radius:10px;box-shadow:0 4px 24px #0005;min-width:260px;z-index:5;text-align:center}#emptybox button{padding:10px 14px;font-size:14px;font-weight:600}
+@media(max-width:900px){.stage{height:58vh;min-height:0}}
 </style>
 </head>
 <body>
@@ -2671,7 +2676,7 @@ function textPanel(g,W,H,list,o){if(!list.length&&o.where!=='right')return;const
   g.restore()}
 function panelList(){const now=recTime(),list=cues.filter(c=>sub.where==='right'||now-c.end<4).slice(-30).map(c=>({text:c.chat?'💬 '+c.text:c.text,chat:c.chat}));if(interim)list.push({text:interim,live:true});return list}
 const ed=new Editor($('#stage'),()=>doc,{
-  before:(g,page)=>{BGS[page.back]?.(g,doc.W,doc.H)},
+  before:(g,page)=>{if(page.back==='custom')customBack(g,page);else BGS[page.back]?.(g,doc.W,doc.H)},
   after:(g,page,forExport)=>{if(sub.on&&(sub.burn||!forExport))textPanel(g,doc.W,doc.H,panelList(),sub);
     if(fade){const u=(performance.now()-fade.at)/400;if(u>=1)fade=null;else{g.save();g.globalAlpha=1-u;g.drawImage(fade.img,0,0,doc.W,doc.H);g.restore()}}},
   menu:o=>o.t!=='live'?[]:LIVE[o.id]?.kind==='doc'?docMenu(o):[null,['Fit whole picture / fill and crop',()=>ed.set('fit',o.fit==='contain'?'cover':'contain')],['Fill the screen',()=>{ed.snap();Object.assign(o,{x:0,y:0,w:doc.W,h:doc.H,r:0});ed.changed()}],['Mirror',()=>ed.set('mirror',!o.mirror)],['Circle / rectangle',()=>ed.set('round',!o.round)],
@@ -2793,7 +2798,7 @@ $('#right').append(H4('Sound'),micSel,btn('🎙 Turn on microphone',startMic,'mi
   H4('Subtitles'),langSel,btn('▶ Start subtitles',()=>listening?stopSpeech():startSpeech(),'subbtn'),check('Show subtitles & chat',true,v=>{sub.on=v;relayout()}),check('Print them into the video',true,v=>sub.burn=v,'burn'),
   sel([['right','On the right side'],['bottom','At the bottom'],['top','At the top']],'right',v=>{sub.where=v;relayout()},'where'),fontSel,el('div',{className:'row'},btn('Installed fonts',installedFonts),btn('Font file…',fontFile)),
   range('Size',14,64,1,28,v=>sub.size=v),colour('Text colour','color'),colour('Box colour','box'),range('Box strength',0,1,.05,.65,v=>sub.opacity=v),
-  H4('Video settings'),sel(Object.keys(SHAPES).map(k=>[k,'Shape '+k]),'16:9',k=>{if(rec){toast('Stop recording first');return}const [W,H]=SHAPES[k],kx=W/doc.W,ky=H/doc.H;doc.pages.forEach(p=>p.objs.forEach(o=>{o.x*=kx;o.y*=ky;const s=Math.min(kx,ky);o.w*=s;o.h*=s}));doc.W=W;doc.H=H;ed.fit();relayout()},'shape'),resSel,fpsSel,rateSel,fmtSel,
+  H4('Video settings'),sel(Object.keys(SHAPES).map(k=>[k,'Shape '+k]),'16:9',k=>{if(rec){toast('Stop recording first');return}const [W,H]=SHAPES[k],kx=W/doc.W,ky=H/doc.H;doc.pages.forEach(p=>p.objs.forEach(o=>{o.x*=kx;o.y*=ky;const s=Math.min(kx,ky);o.w*=s;o.h*=s}));const ow=doc.W,oh=doc.H;doc.W=W;doc.H=H;for(const pg of doc.pages)for(const o of pg.objs){if(o.t==='text'){o.x*=W/ow;o.y*=H/oh;continue}o.x*=W/ow;o.w*=W/ow;o.y*=H/oh;o.h*=H/oh}ed.fit();relayout();for(const o of ed.pg.objs)if(o.t==='live'&&o.x+o.w>freeW()){o.w=Math.max(40,freeW()-o.x-10)};ed.draw()},'shape'),resSel,fpsSel,rateSel,fmtSel,
   H4('Your recordings'),el('small',{textContent:'A recording is only in memory until you press Save to computer. In Chrome and Edge a window opens to pick any folder or drive. Other browsers save to the Downloads folder.'}),takeBox);
 $('#controls').append(btn('● Record',()=>rec?stopRec():startRec(),'recbtn'),btn('❚❚ Pause',pauseRec,'pausebtn'),el('span',{id:'clock',textContent:'0:00'}),btn('📸 Snapshot',()=>{const [w,h]=outSize(doc.W,doc.H,+resSel.value),c=el('canvas',{width:w,height:h});ed.render(c.getContext('2d'),w/doc.W,true);c.toBlob(b=>saveFile('snapshot.png',b))}),
   btn('Save subtitles .srt',()=>saveSubs(cues.length?cues:takes.at(-1)?.cues||[],'srt','subtitles')),btn('.vtt',()=>saveSubs(cues.length?cues:takes.at(-1)?.cues||[],'vtt','subtitles')),btn('.txt',()=>saveSubs(cues.length?cues:takes.at(-1)?.cues||[],'txt','transcript')),
@@ -3016,6 +3021,25 @@ const editFx=fxPanel({id:'efx',get:()=>E.fx,note:()=>'Effects for the whole vide
 const emode=sel(modeOpts,'off',v=>{E.mode=v;if(v!=='off'){E.noise=MODES[v].nr;$('#noise').value=E.noise}},'emode');
 [...$('#eleft').children].find(x=>x.textContent==='Sound').before(H4('Picture effects'),editFx.el);
 $('#noise').before(el('small',{textContent:'Sound mode:'}),emode);$('#noise').after(check('Even out the loudness (normalise)',false,v=>E.norm=v,'enorm'));
+
+/* background colours: solid or gradient, any colour */
+function customBack(g,p){const W=doc.W,H=doc.H,m=p.cm||'solid';if(m==='solid'){rect(g,0,0,W,H,p.c1||'#1a73e8');return}
+  const gr=m==='h'?g.createLinearGradient(0,0,W,0):m==='v'?g.createLinearGradient(0,0,0,H):m==='radial'?g.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.7):g.createLinearGradient(0,0,W,H);
+  gr.addColorStop(0,p.c1||'#1a73e8');gr.addColorStop(1,p.c2||'#0b1f4b');g.fillStyle=gr;g.fillRect(0,0,W,H)}
+const bgMode=sel([['solid','Solid colour'],['h','Gradient: left to right'],['v','Gradient: top to bottom'],['d','Gradient: diagonal'],['radial','Gradient: glow from the centre']],'solid',()=>useBack(),'bgmode');
+const c1=el('input',{type:'color',value:'#1a73e8',id:'bgc1',oninput:()=>useBack()}),c2=el('input',{type:'color',value:'#0b1f4b',id:'bgc2',oninput:()=>useBack()});
+function useBack(color){if(color)c1.value=color;const p=ed.pg;if(p.back!=='custom')ed.snap();p.back='custom';p.c1=c1.value;p.c2=c2.value;p.cm=bgMode.value;bgMark();ed.changed()}
+const swatches=el('div',{id:'swatches'});['#000000','#ffffff','#1a73e8','#0b57d0','#0f9d58','#188038','#f9ab00','#fbbc04','#ea4335','#c5221f','#9334e6','#6a1b9a','#e91e63','#ff6d00','#00acc1','#00796b','#5f6368','#202124','#fce8e6','#e8f0fe','#e6f4ea','#fef7e0','#f3e8fd','#8d6e63'].forEach(c=>swatches.append(el('button',{title:c,style:'background:'+c,onclick:()=>{if(bgMode.value!=='solid'&&ed.pg.back!=='custom')bgMode.value='solid';useBack(c)}})));
+[...$('#left').children].find(x=>x.textContent==='30 backgrounds').before(H4('Background colour'),el('small',{textContent:'Pick a ready colour, or choose any colour and a gradient.'}),swatches,el('div',{className:'row'},el('label',{},'Colour 1',c1),el('label',{},'Colour 2',c2)),bgMode);
+
+/* an empty picture shows big start buttons; the camera starts by itself when the page opens */
+const emptyBox=el('div',{id:'emptybox'},el('b',{textContent:'Nothing is on the screen yet'}),btn('📷 Start camera and microphone',()=>startCamAndMic()),btn('🖥 Share a screen or window',()=>$('#addscreen').click()),btn('📂 Open a document',()=>$('#opendocs').click()));
+$('#record .stage').append(emptyBox);
+async function startCamAndMic(){await addCamera();if(!mics.mic)startMic()}
+setInterval(()=>emptyBox.classList.toggle('hide',$('#record').classList.contains('hide')||ed.pg.objs.some(o=>o.t==='live'))  ,400);
+let autoCam=true;try{autoCam=localStorage.getItem('rs_autocam')!=='0'}catch(e){}
+$('#addcam').after(check('Start the camera and microphone when this page opens',autoCam,v=>{try{localStorage.setItem('rs_autocam',v?'1':'0')}catch(e){}}));
+if(autoCam)setTimeout(()=>{if(!ed.pg.objs.some(o=>o.t==='live'))startCamAndMic()},700);
 
 /* collapsible sections: click a heading to fold it; the choice is remembered */
 const CLOSED={left:['Documents from your computer','Selected video','Picture effects'],eleft:[],right:[],eright:[]};
