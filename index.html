@@ -43,6 +43,52 @@ header{display:flex;align-items:center;gap:6px}header .sidebtn{margin-left:auto;
 aside input[type=color]{width:46px;height:26px;padding:0;margin-left:auto;border:1px solid #bbb;background:none}
 .stage{position:relative}#emptybox{position:absolute;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:8px;background:#fffffff2;padding:18px 22px;border-radius:10px;box-shadow:0 4px 24px #0005;min-width:260px;z-index:5;text-align:center}#emptybox button{padding:10px 14px;font-size:14px;font-weight:600}
 @media(max-width:900px){.stage{height:58vh;min-height:0}}
+#eempty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:8px;background:#fffffff2;padding:18px 22px;border-radius:10px;box-shadow:0 4px 24px #0004;width:min(340px,86%);text-align:center;z-index:5}#eempty button{margin:0}#eempty.hide{display:none}
+#ebar{flex-wrap:wrap;row-gap:4px}#ebar>*{min-width:0;max-width:100%}
+aside h4,aside summary,aside label,aside small,aside button{overflow-wrap:anywhere;min-width:0}
+header{flex-wrap:wrap;row-gap:2px}header b{white-space:normal}
+.bar{flex-wrap:wrap}#eseek{min-width:120px}
+@media(max-width:900px){header .sidebtn{display:none}#edit>div:nth-child(2){overflow:auto}#eleft,#eright{overflow:visible;height:auto}}
+
+#wl{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 0,#23356b 0,#0d1633 55%,#060b1d 100%);color:#fff;font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif;transition:opacity .5s}
+#wl.out{opacity:0;pointer-events:none}
+#wl>*{flex:none}
+#wl .stars{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff8,transparent),radial-gradient(1.5px 1.5px at 120px 90px,#fff6,transparent),radial-gradient(2px 2px at 220px 50px,#ffe9a8aa,transparent),radial-gradient(1px 1px at 300px 140px,#fff9,transparent);background-size:340px 180px;animation:wltw 6s ease-in-out infinite alternate}
+@keyframes wltw{from{opacity:.45}to{opacity:1}}
+#wl .top{position:relative;display:flex;align-items:center;gap:18px;width:100%;max-width:1100px;padding:18px 20px 6px;box-sizing:border-box}
+#wl .wiz{flex:none;width:150px;height:170px}
+#wl h1{margin:0;font:700 clamp(22px,3.6vw,38px)/1.15 Georgia,serif;letter-spacing:.3px;text-shadow:0 2px 12px #000a}
+#wl h1 small{display:block;margin-top:8px;font:500 clamp(12px,1.5vw,15px) system-ui;color:#ffd978;letter-spacing:1.5px;text-transform:uppercase}
+#wl .band{position:relative;width:100%;max-width:1100px;margin:6px 0;height:46px;overflow:hidden;background:#ffffff14;border-top:1px solid #ffd97866;border-bottom:1px solid #ffd97866;box-sizing:border-box;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+#wl .band div{position:absolute;white-space:nowrap;top:0;line-height:46px;font-size:19px;color:#fff6d8;will-change:transform;animation:wlmq linear forwards;padding-left:100%}
+#wl .band:hover div{animation-play-state:paused}
+@keyframes wlmq{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+#wl .card{position:relative;margin:14px 16px 8px;width:min(560px,calc(100% - 32px));background:#ffffff;color:#1b2340;border-radius:14px;padding:20px 22px;box-shadow:0 12px 40px #000a;box-sizing:border-box}
+#wl .card h2{margin:0 0 4px;font:700 20px Georgia,serif;color:#1b2340}
+#wl .card p{margin:0 0 12px;color:#4a5272;font-size:14px}
+#wl label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+#wl input[type=text],#wl select{width:100%;padding:10px 12px;border:1px solid #b9c1de;border-radius:8px;font:15px system-ui;box-sizing:border-box;background:#fff;color:#111}
+#wl .btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#wl .btns button{padding:11px 20px;border-radius:9px;border:0;font:600 15px system-ui;cursor:pointer}
+#wl #wlgo{background:#b10000;color:#fff}#wl #wlskip{background:#e6e9f5;color:#1b2340}
+#wl .ctl{position:relative;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 16px 4px}
+#wl .ctl button{padding:8px 14px;border-radius:20px;border:1px solid #ffd97888;background:#ffffff18;color:#fff;font:600 13px system-ui;cursor:pointer}
+#wl .ctl button.off{opacity:.55;text-decoration:line-through}
+#wl #wlhint{display:none;margin:4px 16px;padding:8px 14px;background:#ffd978;color:#3a2a00;border-radius:8px;font-weight:600;font-size:13px;text-align:center}
+#wl .note{position:relative;margin:2px 16px 18px;color:#aab3d6;font-size:12px;text-align:center;max-width:560px}
+#wl .wand{transform-origin:118px 150px;animation:wlwave 2.2s ease-in-out infinite}
+@keyframes wlwave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(12deg)}}
+#wl .spark{animation:wlsp 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+#wl .spark:nth-of-type(2){animation-delay:.5s}#wl .spark:nth-of-type(3){animation-delay:1s}
+@keyframes wlsp{0%,100%{opacity:.15;transform:scale(.5) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(40deg)}}
+#wl .mouth{transform-box:fill-box;transform-origin:center}#wl.talk .mouth{animation:wltk .28s ease-in-out infinite alternate}
+@keyframes wltk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+#wlback{position:fixed;left:10px;bottom:10px;z-index:9000;display:flex;gap:8px;align-items:center}
+#wlwho{font:600 12px system-ui;color:#b10000;background:#fffc;padding:3px 8px;border-radius:10px}#wlwho:empty{display:none}
+#wlback button{padding:7px 12px;border-radius:18px;border:1px solid #b10000;background:#fff;color:#b10000;font:600 12px system-ui;cursor:pointer;box-shadow:0 2px 8px #0003}
+@media(max-width:640px){#wl .top{flex-direction:column;text-align:center;padding-top:12px}#wl .wiz{width:110px;height:125px}#wl .band div{font-size:16px}}
+@media(prefers-reduced-motion:reduce){#wl .band div{animation-duration:600s!important}#wl .wand,#wl .spark{animation:none}}
+#wlback.inhead{position:static;margin-left:auto}#wlback.inhead~.sidebtn{margin-left:0!important}#wlback.inhead button{padding:4px 10px}
 </style>
 </head>
 <body>
@@ -2422,7 +2468,7 @@ class Editor{
     let n;
     if(d.mode==='move')n={x:s.x+dx,y:s.y+dy};
     else if(d.mode==='size'){const a=-v.r*Math.PI/180;n={w:Math.max(10,s.w+dx*Math.cos(a)-dy*Math.sin(a)),h:Math.max(10,s.h+dx*Math.sin(a)+dy*Math.cos(a))};if(e.shiftKey)n.h=n.w*s.h/s.w}
-    else{n={r:Math.round(Math.atan2(p.y-v.y,p.x-v.x)*180/Math.PI+90)};if(e.shiftKey)n.r=Math.round(n.r/15)*15}
+    else{n={r:Math.round(Math.atan2(p.y-v.y,p.x-v.x)*180/Math.PI+90)};if(e.shiftKey)n.r=Math.round(n.r/15)*15;n.r=((n.r%360)+360)%360;for(const q of [0,90,180,270,360])if(Math.abs(n.r-q)<8)n.r=q%360}
     this.apply(d.o,n);this.draw()}
   apply(o,n){if(this.o.apply)this.o.apply(o,n);else Object.assign(o,n)}
   up(){if(this.stroke)return this.drawEnd();if(this.drag?.snapped)this.changed();this.drag=null}
@@ -2679,7 +2725,7 @@ const ed=new Editor($('#stage'),()=>doc,{
   before:(g,page)=>{if(page.back==='custom')customBack(g,page);else BGS[page.back]?.(g,doc.W,doc.H)},
   after:(g,page,forExport)=>{if(sub.on&&(sub.burn||!forExport))textPanel(g,doc.W,doc.H,panelList(),sub);
     if(fade){const u=(performance.now()-fade.at)/400;if(u>=1)fade=null;else{g.save();g.globalAlpha=1-u;g.drawImage(fade.img,0,0,doc.W,doc.H);g.restore()}}},
-  menu:o=>o.t!=='live'?[]:LIVE[o.id]?.kind==='doc'?docMenu(o):[null,['Fit whole picture / fill and crop',()=>ed.set('fit',o.fit==='contain'?'cover':'contain')],['Fill the screen',()=>{ed.snap();Object.assign(o,{x:0,y:0,w:doc.W,h:doc.H,r:0});ed.changed()}],['Mirror',()=>ed.set('mirror',!o.mirror)],['Circle / rectangle',()=>ed.set('round',!o.round)],
+  menu:o=>o.t!=='live'?[]:LIVE[o.id]?.kind==='doc'?docMenu(o):[null,['Straighten (remove tilt)',()=>{ed.snap();o.r=0;ed.changed()}],['Fit whole picture / fill and crop',()=>ed.set('fit',o.fit==='contain'?'cover':'contain')],['Fill the screen',()=>{ed.snap();Object.assign(o,{x:0,y:0,w:doc.W,h:doc.H,r:0});ed.changed()}],['Mirror',()=>ed.set('mirror',!o.mirror)],['Circle / rectangle',()=>ed.set('round',!o.round)],
     ['Background: keep',()=>ed.set('bg','none')],['Background: remove (uses internet)',()=>{ed.set('bg','remove');loadSeg()}],['Background: blur (uses internet)',()=>{ed.set('bg','blur');loadSeg()}],['Background: green-screen key',()=>ed.set('bg','chroma')]]});
 /* camera processing: green-screen key and AI person cut-out */
 const work=document.createElement('canvas'),wg=work.getContext('2d',{willReadFrequently:true});
@@ -2881,7 +2927,7 @@ async function openDocFile(f){const ext=(f.name.split('.').pop()||'').toLowerCas
 function addDocObj(f,d){const id='doc'+Date.now().toString(36)+Math.floor(Math.random()*999);LIVE[id]=d;d.name=f.name;const W=freeW(),H=doc.H,r=d.canvas.width/d.canvas.height;let h=H-20,w=h*r;if(w>W-20){w=W-20;h=w/r}
   ed.add({t:'live',id,kind:'doc',name:f.name,x:(W-w)/2,y:(H-h)/2,w,h,bg:'none',fit:'contain'});relayout()}
 const addMediaFile=f=>addLive('media',async()=>{const video=el('video',{src:URL.createObjectURL(f),loop:true,playsInline:true});audio();const n=ac.createMediaElementSource(video),g=ac.createGain();n.connect(g);g.connect(mixOut);g.connect(ac.destination);return{video}});
-const docMenu=o=>[null,['Fill the screen',()=>{ed.snap();Object.assign(o,{x:0,y:0,w:freeW(),h:doc.H,r:0});ed.changed()}],['Fit whole page / fill and crop',()=>ed.set('fit',o.fit==='contain'?'cover':'contain')],['Next page',()=>docNav(1)],['Previous page',()=>docNav(-1)],['Close this document',()=>{ed.select(o);ed.del()}]];
+const docMenu=o=>[null,['Straighten (remove tilt)',()=>{ed.snap();o.r=0;ed.changed()}],['Fill the screen',()=>{ed.snap();Object.assign(o,{x:0,y:0,w:freeW(),h:doc.H,r:0});ed.changed()}],['Fit whole page / fill and crop',()=>ed.set('fit',o.fit==='contain'?'cover':'contain')],['Next page',()=>docNav(1)],['Previous page',()=>docNav(-1)],['Close this document',()=>{ed.select(o);ed.del()}]];
 const curDoc=()=>{const o=ed.sel?.t==='live'&&LIVE[ed.sel.id]?.kind==='doc'?ed.sel:[...ed.pg.objs].reverse().find(o=>o.t==='live'&&LIVE[o.id]?.kind==='doc');return o&&LIVE[o.id]};
 const docNav=async k=>{const d=curDoc();if(d)await d.go(d.n+k)};
 const docZoom=k=>{const d=curDoc();if(d)d.zoom(k)};
@@ -3022,6 +3068,10 @@ const emode=sel(modeOpts,'off',v=>{E.mode=v;if(v!=='off'){E.noise=MODES[v].nr;$(
 [...$('#eleft').children].find(x=>x.textContent==='Sound').before(H4('Picture effects'),editFx.el);
 $('#noise').before(el('small',{textContent:'Sound mode:'}),emode);$('#noise').after(check('Even out the loudness (normalise)',false,v=>E.norm=v,'enorm'));
 
+/* fix the position of the selected source with one click */
+const onLive=f=>()=>{const o=ed.sel;if(!o||o.t!=='live'){toast('Click the video in the picture first');return}ed.snap();f(o);ed.changed()};
+[...$('#left').children].find(h=>h.textContent==='Picture effects').before(
+  btn('Straighten (remove tilt)',onLive(o=>{o.r=0})),btn('Fill the picture area',onLive(o=>{Object.assign(o,{x:0,y:0,w:freeW(),h:doc.H,r:0,fit:'cover'})})),btn('Fit whole video inside the area',onLive(o=>{Object.assign(o,{x:0,y:0,w:freeW(),h:doc.H,r:0,fit:'contain'})})),btn('Put it in the centre',onLive(o=>{o.r=0;o.x=(freeW()-o.w)/2;o.y=(doc.H-o.h)/2})));
 /* background colours: solid or gradient, any colour */
 function customBack(g,p){const W=doc.W,H=doc.H,m=p.cm||'solid';if(m==='solid'){rect(g,0,0,W,H,p.c1||'#1a73e8');return}
   const gr=m==='h'?g.createLinearGradient(0,0,W,0):m==='v'?g.createLinearGradient(0,0,0,H):m==='radial'?g.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.7):g.createLinearGradient(0,0,W,H);
@@ -3039,7 +3089,7 @@ async function startCamAndMic(){await addCamera();if(!mics.mic)startMic()}
 setInterval(()=>emptyBox.classList.toggle('hide',$('#record').classList.contains('hide')||ed.pg.objs.some(o=>o.t==='live'))  ,400);
 let autoCam=true;try{autoCam=localStorage.getItem('rs_autocam')!=='0'}catch(e){}
 $('#addcam').after(check('Start the camera and microphone when this page opens',autoCam,v=>{try{localStorage.setItem('rs_autocam',v?'1':'0')}catch(e){}}));
-if(autoCam)setTimeout(()=>{if(!ed.pg.objs.some(o=>o.t==='live'))startCamAndMic()},700);
+if(autoCam)setTimeout(()=>{const go=()=>{if(!ed.pg.objs.some(o=>o.t==='live'))startCamAndMic()};if(document.getElementById('wl'))window.addEventListener('wl-closed',()=>setTimeout(go,300),{once:true});else go()},700);
 
 /* collapsible sections: click a heading to fold it; the choice is remembered */
 const CLOSED={left:['Documents from your computer','Selected video','Picture effects'],eleft:[],right:[],eright:[]};
@@ -3050,6 +3100,165 @@ function collapsible(id){const a=$('#'+id),out=[];let cur=null;
 ['left','right','eleft','eright'].forEach(collapsible);
 const sideBtn=(txt,title,ids)=>el('button',{textContent:txt,title,className:'sidebtn',onclick:()=>{ids.forEach(i=>$(i).classList.toggle('hide'));setTimeout(()=>{ed.fit();sizeEdit()},30)}});
 $('header').append(sideBtn('◧ Left panel','Hide or show the left panel for a bigger picture',['#left','#eleft']),sideBtn('Right panel ◨','Hide or show the right panel for a bigger picture',['#right','#eright']));
+
+/* ---- Edit tab balance: adjustments on the right, empty-state box, nothing cut off ---- */
+(function(){
+  const L=$('#eleft'),R=$('#eright');
+  for(const d of [...L.children]){const s=d.querySelector&&d.querySelector('summary');if(s&&/^(Picture effects|Sound)$/.test(s.textContent)){d.open=true;R.insertBefore(d,R.firstChild)}}
+  const stage=$('#ecanvas').parentElement;
+  const box=el('div',{id:'eempty'},el('b',{textContent:'Nothing to edit yet'}),
+    el('span',{textContent:'Record something first, or open a video or audio file from your computer. Your trim, cut, picture and sound adjustments appear in the panels on the left and right.'}),
+    el('button',{textContent:'Open a video or audio file…',onclick:()=>$('#eopen').click()}),
+    el('button',{textContent:'← Back to Record',onclick:()=>document.querySelector('[data-tab=record]').click()}));
+  stage.append(box);
+  const upd=()=>box.classList.toggle('hide',!!(ev.videoWidth||ev.duration>0));
+  ev.addEventListener('loadedmetadata',upd);ev.addEventListener('emptied',upd);upd();
+})();
+
+(function(){
+var NAME_Q='Please type your name and tell me what you would like to do today.';
+var SCRIPT=[
+'Welcome to the world of innovation in data storage tech.',
+'I am your guide at the Cultural Musings Recording Studio. While I show you around, '+NAME_Q,
+'This studio records and edits video and sound right inside your browser. Nothing needs to be installed, and your recordings stay on your own device unless you choose to save or share them.',
+'Start on the Record tab. Press the camera button to add your camera and microphone. You can also share a screen or a window, add a picture, a video, or a text slide, and drag, resize or rotate each one on the stage. If your camera looks tilted, use Straighten, Fill, Fit or Centre.',
+'You can arrange up to four screens at once. Choose full screen, half and half, stacked, one big with three small, four equal squares, or picture in picture. This is ideal when you want to show your face beside a document or a slide.',
+'To explain a document, open it from the folders on your computer. The studio shows pages of P D F files, text from Word, PowerPoint and Excel files, plain text, pictures and videos, and you can place them on any of the screens, full or half.',
+'The stage has thirty ready backgrounds, and you can also choose your own plain or gradient colours. Pick the shape of the picture, such as wide, square or upright, and the studio fits everything to it.',
+'Subtitles appear automatically while you speak, in more than seventy languages, with your choice of font, size and colour. They sit on the right side of the picture, together with any chat message you type. Automatic subtitles use the speech service of your browser, which works best in Chrome, Edge and Safari, and usually needs an internet connection.',
+'For sound, choose a mode such as clear voice, podcast, hall, cinema, concert, studio or phone. The noise reducer lowers hiss and room noise so that your voice stands out. You can see the level meters while you speak.',
+'For the picture, there are effects like those in Kdenlive. Adjust sharpness, blur, brightness, contrast, saturation, colour temperature, hue, vignette, grayscale, sepia and more, with ready looks to start from. On a slower computer the studio lowers the preview quality by itself, and the saved video keeps its quality.',
+'When you press Record, the clock runs, and you can pause and resume. When you stop, the take is kept ready in the Edit and export tab.',
+'In the Edit and export tab you can trim the start and end, cut out a middle part, rotate or mirror, fade in and out, add a title, correct the subtitle lines by hand, reduce noise, normalise the volume, and apply the same picture effects and sound modes before saving.',
+'You can save a video as M P four, or as Web M, the sound alone as M P three, W A V or M four A, and the subtitles as S R T, V T T or a text file. The Save As window lets you choose a name, and in browsers that allow it, the folder or drive. Firefox and Brave send files to the Downloads folder, and the window explains how to make them ask where to save.',
+'To be honest about limits, the studio works in Chrome, Edge, Firefox, Brave and Safari, but the screen sharing button is not available on most phones, and some browsers record in Web M, which the studio converts when it can. The background remover needs an internet connection the first time.',
+'You can mute my voice, or the soothing music, at any time with the buttons on this screen. You can bring this welcome back whenever you like with the Welcome button at the bottom left.',
+'Thank you for listening. Please type your name, choose your purpose, and press Continue. Let us record something wonderful together.'];
+var PURPOSES=[['','Choose what you want to do'],['','Record a lecture or talk with my camera'],['','Record my screen for a tutorial'],['','Record an interview or a meeting'],['edit','Edit or export a recording I already have'],['edit','Add or correct subtitles'],['','Just exploring']];
+var rate=.92;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+var voiceOn=ls('wl_voice')!=='0',musicOn=ls('wl_music')!=='0';
+var root,idx=0,speaking=false,blocked=false,started=false,closed=false,timers=[],voice=null;
+var $=function(s,r){return(r||document).querySelector(s)};
+var SYN=window.speechSynthesis;
+/* ---------- the caricature: an original friendly wizard with a magic wand ---------- */
+var WIZ='<svg class="wiz" viewBox="0 0 200 220" role="img" aria-label="A friendly wizard waving a magic wand">'
++'<defs><linearGradient id="wlh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a3fd0"/><stop offset="1" stop-color="#3a1f8a"/></linearGradient></defs>'
++'<path d="M40 205 Q42 130 100 118 Q158 130 160 205Z" fill="#2c57c4"/><path d="M92 120 L100 205 L108 120Z" fill="#f2d27a"/>'
++'<path d="M100 14 Q112 8 120 22 Q96 40 138 74 L62 74 Q92 44 100 14Z" fill="url(#wlh)"/><ellipse cx="100" cy="76" rx="50" ry="11" fill="#4b2aa8"/>'
++'<path d="M96 40l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#ffd54a"/>'
++'<ellipse cx="100" cy="102" rx="34" ry="32" fill="#f4c9a0"/><ellipse cx="68" cy="106" rx="6" ry="8" fill="#f4c9a0"/><ellipse cx="132" cy="106" rx="6" ry="8" fill="#f4c9a0"/>'
++'<path d="M66 108 Q70 160 100 168 Q130 160 134 108 Q124 126 100 126 Q76 126 66 108Z" fill="#f6f6f6"/>'
++'<circle cx="88" cy="98" r="9" fill="#fff" stroke="#333" stroke-width="2"/><circle cx="112" cy="98" r="9" fill="#fff" stroke="#333" stroke-width="2"/><path d="M97 98h6" stroke="#333" stroke-width="2"/>'
++'<circle cx="89" cy="99" r="3" fill="#222"/><circle cx="113" cy="99" r="3" fill="#222"/>'
++'<path d="M80 86 Q88 81 95 86M105 86 Q112 81 120 86" stroke="#d9d9d9" stroke-width="4" fill="none" stroke-linecap="round"/>'
++'<ellipse cx="100" cy="109" rx="5" ry="4" fill="#e9a97c"/>'
++'<ellipse class="mouth" cx="100" cy="127" rx="11" ry="6" fill="#7a1f2b"/><path d="M92 128 Q100 133 108 128" fill="#ff8f9d"/>'
++'<g class="wand"><path d="M118 150 L176 58" stroke="#7a4b21" stroke-width="5" stroke-linecap="round"/><path d="M118 150 L128 135" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'
++'<path d="M176 40l4 10 11 1-8 7 3 11-10-6-10 6 3-11-8-7 11-1z" fill="#ffd54a" stroke="#f5a300" stroke-width="1"/><circle cx="118" cy="152" r="9" fill="#f4c9a0"/></g>'
++'<g><path class="spark" d="M150 30l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fff"/><path class="spark" d="M186 84l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe27a"/><path class="spark" d="M160 70l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#c9e4ff"/></g></svg>';
+/* ---------- the overlay ---------- */
+function build(){
+  var full=SCRIPT.join('   ✦   ');
+  var words=SCRIPT.join(' ').split(/\s+/).length,est=Math.round(words/(150*rate)*60+SCRIPT.length*.6);
+  var secs=Math.max(300,est);
+  root=document.createElement('div');root.id='wl';root.setAttribute('role','dialog');root.setAttribute('aria-label','Welcome');
+  root.innerHTML='<div class="stars"></div><div class="top">'+WIZ+'<h1>Welcome to the world of innovation in data storage tech<small>Cultural Musings Recording Studio</small></h1></div>'
+   +'<div class="band" aria-hidden="true"><div style="animation-duration:'+secs+'s">✦ '+full.replace(/&/g,'&amp;').replace(/</g,'&lt;')+' ✦</div></div>'
+   +'<div class="ctl"><button id="wlvoice" type="button"></button><button id="wlmusic" type="button"></button><button id="wlmute" type="button"></button><button id="wlreplay" type="button">↻ Hear it again</button></div>'
+   +'<div id="wlhint">🔈 Tap or click anywhere to start the voice and the music. Your browser keeps sound off until you do.</div>'
+   +'<form class="card" id="wlform" autocomplete="off"><h2>Welcome! Who are we creating with?</h2><p>Tell me your name and what you would like to do. I will open the right tab for you.</p>'
+   +'<label for="wlname">Your name</label><input type="text" id="wlname" maxlength="60" placeholder="Type your name">'
+   +'<label for="wlpurpose">Your purpose today</label><select id="wlpurpose">'+PURPOSES.map(function(p,i){return'<option value="'+i+'">'+p[1]+'</option>'}).join('')+'</select>'
+   +'<label for="wlnote">Anything more? (optional)</label><input type="text" id="wlnote" maxlength="120" placeholder="For example: a lecture on Karnatic music, in Telugu">'
+   +'<div class="btns"><button type="submit" id="wlgo">Continue →</button><button type="button" id="wlskip">Skip for now</button></div></form>'
+   +'<div class="note">This window opens every time you visit. Your name and purpose are kept only in this browser on this device.</div>';
+  document.body.appendChild(root);
+  var n=ls('wl_name'),p=ls('wl_purpose'),t=ls('wl_note');if(n)$('#wlname',root).value=n;if(p)$('#wlpurpose',root).value=p;if(t)$('#wlnote',root).value=t;
+  $('#wlvoice',root).onclick=function(){setVoice(!voiceOn)};
+  $('#wlmusic',root).onclick=function(){setMusic(!musicOn)};
+  $('#wlmute',root).onclick=function(){var any=voiceOn||musicOn;setVoice(!any);setMusic(!any)};
+  $('#wlreplay',root).onclick=function(){idx=0;if(!voiceOn)setVoice(true);if(musicOn)musicStart();speakFrom(0)};
+  $('#wlform',root).onsubmit=function(e){e.preventDefault();finish(true)};
+  $('#wlskip',root).onclick=function(){finish(false)};
+  document.addEventListener('keydown',function esc(e){if(!root){document.removeEventListener('keydown',esc);return}if(e.key==='Escape')finish(false)});
+  labels();setTimeout(function(){var i=$('#wlname',root);i&&i.focus&&i.focus({preventScroll:true})},300);
+}
+function labels(){if(!root)return;$('#wlvoice',root).textContent=voiceOn?'🔊 Voice: on':'🔇 Voice: off';$('#wlvoice',root).className=voiceOn?'':'off';
+  $('#wlmusic',root).textContent=musicOn?'🎵 Soothing music: on':'🎵 Soothing music: off';$('#wlmusic',root).className=musicOn?'':'off';
+  $('#wlmute',root).textContent=(voiceOn||musicOn)?'🔇 Mute all':'🔊 Unmute all'}
+/* ---------- voice ---------- */
+function pickVoice(){if(!SYN)return;var vs=SYN.getVoices()||[];if(!vs.length)return;
+  var rank=function(v){var s=0,l=(v.lang||'').toLowerCase(),n=v.name||'';if(l==='en-in')s+=50;else if(l.indexOf('en-gb')==0)s+=30;else if(l.indexOf('en')==0)s+=20;else return -1;if(/natural|neural|online/i.test(n))s+=15;if(/google|microsoft|samantha|heera|neerja|aria|libby/i.test(n))s+=8;return s};
+  var best=null,b=-1;vs.forEach(function(v){var r=rank(v);if(r>b){b=r;best=v}});voice=best}
+if(SYN){pickVoice();if(SYN.addEventListener)SYN.addEventListener('voiceschanged',pickVoice)}
+function talk(on){speaking=on;if(root)root.classList.toggle('talk',on);duck(on)}
+function speakFrom(i){
+  if(!SYN||!voiceOn||closed){return}
+  try{SYN.cancel()}catch(e){}
+  idx=i;next();
+}
+function next(){
+  if(!SYN||!voiceOn||closed)return;
+  if(idx>=SCRIPT.length){talk(false);return}
+  var u=new SpeechSynthesisUtterance(SCRIPT[idx]);u.rate=rate;u.pitch=1;u.volume=1;u.lang=(voice&&voice.lang)||'en-IN';if(voice)u.voice=voice;
+  var mine=idx;
+  u.onstart=function(){blocked=false;hint(false);talk(true)};
+  u.onend=function(){if(idx!==mine||!voiceOn||closed)return;idx++;talk(false);timers.push(setTimeout(next,450))};
+  u.onerror=function(ev){if(ev&&(ev.error==='canceled'||ev.error==='interrupted'))return;if(ev&&ev.error==='not-allowed'){blocked=true;hint(true);talk(false);return}idx++;timers.push(setTimeout(next,200))};
+  try{SYN.speak(u)}catch(e){blocked=true;hint(true)}
+}
+function hint(on){var h=root&&$('#wlhint',root);if(h)h.style.display=on?'block':'none'}
+function setVoice(on){voiceOn=on;ls('wl_voice',on?'1':'0');labels();if(!on){try{SYN&&SYN.cancel()}catch(e){}talk(false)}else if(!closed){speakFrom(idx>=SCRIPT.length?0:idx)}}
+/* ---------- soothing music, made live with the Web Audio API (no files) ---------- */
+var AC=window.AudioContext||window.webkitAudioContext,ctx=null,master=null,verb=null,mtimers=[],mplaying=false,vol=.34;
+var CHORDS=[[110,164.8,196,246.9,329.6],[87.3,130.8,164.8,196,261.6],[98,146.8,196,246.9,293.7],[130.8,196,246.9,329.6,392]];
+var BELLS=[440,523.3,587.3,659.3,784,880];
+function impulse(sec){var sr=ctx.sampleRate,n=Math.floor(sr*sec),b=ctx.createBuffer(2,n,sr);for(var c=0;c<2;c++){var d=b.getChannelData(c);for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}return b}
+function musicInit(){if(ctx||!AC)return;ctx=new AC();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);verb=ctx.createConvolver();verb.buffer=impulse(4.5);var wet=ctx.createGain();wet.gain.value=.7;verb.connect(wet);wet.connect(master)}
+function pad(freqs,t0,dur){
+  var lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.Q.value=.5;
+  var lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=.07;lg.gain.value=300;lfo.connect(lg);lg.connect(lp.frequency);lfo.start(t0);lfo.stop(t0+dur+6);
+  var g=ctx.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.16,t0+4);g.gain.setValueAtTime(.16,t0+dur-3);g.gain.linearRampToValueAtTime(0,t0+dur+4);
+  lp.connect(g);g.connect(master);g.connect(verb);
+  freqs.forEach(function(f,i){[['sine',0],['triangle',5],['sine',-5]].forEach(function(w){var o=ctx.createOscillator();o.type=w[0];o.frequency.value=f;o.detune.value=w[1];var og=ctx.createGain();og.gain.value=w[0]==='triangle'?.05:.12/(1+i*.15);o.connect(og);og.connect(lp);o.start(t0);o.stop(t0+dur+5)})})}
+function bell(){if(!mplaying)return;var f=BELLS[Math.floor(Math.random()*BELLS.length)],t=ctx.currentTime+.05,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.03);g.gain.exponentialRampToValueAtTime(.0008,t+3.2);o.connect(g);g.connect(master);g.connect(verb);o.start(t);o.stop(t+3.4);
+  mtimers.push(setTimeout(bell,3500+Math.random()*4500))}
+var ci=0;
+function chord(){if(!mplaying)return;pad(CHORDS[ci%CHORDS.length],ctx.currentTime+.05,12);ci++;mtimers.push(setTimeout(chord,11000))}
+function musicStart(){if(!AC||!musicOn||mplaying)return;musicInit();var go=function(){if(!musicOn)return;mplaying=true;master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(speaking?vol*.45:vol,ctx.currentTime,1.5);chord();mtimers.push(setTimeout(bell,2500))};
+  if(ctx.state==='suspended'){ctx.resume().then(function(){if(ctx.state==='running')go();else{blocked=true;hint(true)}},function(){blocked=true;hint(true)});if(ctx.state==='suspended'){blocked=true;hint(true)}}else go()}
+function musicStop(){mplaying=false;mtimers.forEach(clearTimeout);mtimers=[];if(ctx&&master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.6)}}
+function duck(on){if(ctx&&master&&mplaying)master.gain.setTargetAtTime(on?vol*.45:vol,ctx.currentTime,.4)}
+function setMusic(on){musicOn=on;ls('wl_music',on?'1':'0');labels();if(on&&!closed)musicStart();else musicStop()}
+/* ---------- browsers keep sound off until the first click or tap: start then ---------- */
+function arm(){var go=function(){['pointerdown','keydown','touchstart'].forEach(function(t){document.removeEventListener(t,go,true)});if(closed)return;blocked=false;hint(false);if(musicOn)musicStart();if(voiceOn&&!speaking)speakFrom(idx>=SCRIPT.length?0:idx)};
+  ['pointerdown','keydown','touchstart'].forEach(function(t){document.addEventListener(t,go,true)})}
+/* ---------- finish: save the answers, go to the studio that fits the purpose ---------- */
+function finish(save){
+  var name=$('#wlname',root).value.trim(),pi=+$('#wlpurpose',root).value,note=$('#wlnote',root).value.trim();
+  if(save){ls('wl_name',name);ls('wl_purpose',String(pi));ls('wl_note',note)}
+  closed=true;window.dispatchEvent(new Event('wl-closed'));timers.forEach(clearTimeout);try{SYN&&SYN.cancel()}catch(e){}talk(false);musicStop();
+  root.classList.add('out');var r=root;setTimeout(function(){r.remove()},600);root=null;
+  var who=document.getElementById('wlwho');if(who)who.textContent=name?'Welcome, '+name:'';
+  var tab=save?PURPOSES[pi][0]:'';if(tab){var b=document.querySelector('header [data-tab="'+tab+'"]');if(b)b.click()}
+  if(save&&voiceOn&&SYN){try{var g=new SpeechSynthesisUtterance(name?'Welcome, '+name+'. Let us begin.':'Welcome. Let us begin.');g.rate=rate;if(voice){g.voice=voice;g.lang=voice.lang}SYN.speak(g)}catch(e){}}
+}
+function open(){
+  if(root)return;closed=false;started=false;idx=0;blocked=false;build();
+  if(voiceOn)speakFrom(0);if(musicOn)musicStart();
+  setTimeout(function(){if(closed)return;if(!speaking&&voiceOn||(musicOn&&ctx&&ctx.state!=='running')||(musicOn&&!ctx&&AC)){blocked=true;hint(true)}if(blocked)arm()},900);
+}
+/* a small floating button (bottom left) to see the welcome again */
+function topBtn(){if(document.getElementById('wlback'))return;
+  var d=document.createElement('div');d.id='wlback';
+  var s=document.createElement('span');s.id='wlwho';d.appendChild(s);
+  var b=document.createElement('button');b.id='wlopen';b.type='button';b.textContent='\uD83E\uDDD9 Welcome';b.title='Hear the welcome again';b.onclick=open;d.appendChild(b);var h=document.querySelector('header'),sb=h&&h.querySelector('.sidebtn');if(h){d.className='inhead';h.insertBefore(d,sb||null)}else document.body.appendChild(d);
+  var n=ls('wl_name');if(n)s.textContent='Welcome, '+n}
+topBtn();
+window.__welcome={open:open,SCRIPT:SCRIPT};
+open();
+})();
 </script>
 </body>
 </html>
