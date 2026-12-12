@@ -49,6 +49,7 @@ aside h4,aside summary,aside label,aside small,aside button{overflow-wrap:anywhe
 header{flex-wrap:wrap;row-gap:2px}header b{white-space:normal}
 .bar{flex-wrap:wrap}#eseek{min-width:120px}
 @media(max-width:900px){header .sidebtn{display:none}#edit>div:nth-child(2){overflow:auto}#eleft,#eright{overflow:visible;height:auto}}
+.subpos button{font-size:11px;padding:5px 2px}.subpos button.on{background:#1a73e8;color:#fff}
 
 #wl{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 0,#23356b 0,#0d1633 55%,#060b1d 100%);color:#fff;font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif;transition:opacity .5s}
 #wl.out{opacity:0;pointer-events:none}
@@ -2716,14 +2717,14 @@ let cues=[],interim='',rec=null,recChunks=[],recStart=0,pausedAt=0,pausedTotal=0
 const recTime=()=>rec?((pausedAt||performance.now())-recStart-pausedTotal)/1000:(performance.now()-t0)/1000;
 const rgba=(hex,a)=>`rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
 function textPanel(g,W,H,list,o){if(!list.length&&o.where!=='right')return;const fs=o.size*(Math.min(W,H)/720);g.save();g.font=`${fs}px "${o.font}", "Noto Sans", sans-serif`;g.textBaseline='top';g.textAlign='left';
-  if(o.where==='right'){const pw=W*(W>H?.28:.42),x=W-pw,pad=14;g.fillStyle=rgba(o.box,o.opacity);g.fillRect(x,0,pw,H);let y=H-pad;
+  if(o.where==='right'){const pw=W*(W>H?.28:.42),x=W-pw,pad=14;g.fillStyle=rgba(o.box,o.opacity);g.fillRect(x,0,pw,H);let y=H-pad;if(!list.length&&o.ph){g.fillStyle='#ffffff';g.globalAlpha=.8;g.font='700 '+fs*.9+'px "Noto Sans",sans-serif';g.fillText('SUBTITLES & CHAT',x+pad,pad);g.globalAlpha=.55;g.font=fs*.8+'px "Noto Sans",sans-serif';const hint=window.__subHint?window.__subHint():'Your spoken words appear here as subtitles. Chat messages you type appear here too.';wrapLines(g,hint,pw-pad*2).forEach((l,k)=>g.fillText(l,x+pad,pad+fs*1.6+k*fs*1.15));g.globalAlpha=1}
     for(let i=list.length-1;i>=0&&y>0;i--){const lines=wrapLines(g,list[i].text,pw-pad*2);y-=lines.length*fs*1.3+fs*.6;g.fillStyle=list[i].chat?'#ffd166':o.color;g.globalAlpha=list[i].live?.65:1;lines.forEach((l,k)=>g.fillText(l,x+pad,y+k*fs*1.3));g.globalAlpha=1}}
   else{const last=list.slice(-1)[0],lines=wrapLines(g,last.text,W*.86).slice(-3),h=lines.length*fs*1.3+16,y=o.where==='top'?20:H-h-24;g.textAlign='center';g.fillStyle=rgba(o.box,o.opacity);const w=Math.max(...lines.map(l=>g.measureText(l).width))+36;g.fillRect((W-w)/2,y,w,h);g.fillStyle=last.chat?'#ffd166':o.color;lines.forEach((l,k)=>g.fillText(l,W/2,y+8+k*fs*1.3))}
   g.restore()}
 function panelList(){const now=recTime(),list=cues.filter(c=>sub.where==='right'||now-c.end<4).slice(-30).map(c=>({text:c.chat?'💬 '+c.text:c.text,chat:c.chat}));if(interim)list.push({text:interim,live:true});return list}
 const ed=new Editor($('#stage'),()=>doc,{
   before:(g,page)=>{if(page.back==='custom')customBack(g,page);else BGS[page.back]?.(g,doc.W,doc.H)},
-  after:(g,page,forExport)=>{if(sub.on&&(sub.burn||!forExport))textPanel(g,doc.W,doc.H,panelList(),sub);
+  after:(g,page,forExport)=>{if(sub.on&&(sub.burn||!forExport))textPanel(g,doc.W,doc.H,panelList(),Object.assign({},sub,{ph:!forExport&&!rec}));
     if(fade){const u=(performance.now()-fade.at)/400;if(u>=1)fade=null;else{g.save();g.globalAlpha=1-u;g.drawImage(fade.img,0,0,doc.W,doc.H);g.restore()}}},
   menu:o=>o.t!=='live'?[]:LIVE[o.id]?.kind==='doc'?docMenu(o):[null,['Straighten (remove tilt)',()=>{ed.snap();o.r=0;ed.changed()}],['Fit whole picture / fill and crop',()=>ed.set('fit',o.fit==='contain'?'cover':'contain')],['Fill the screen',()=>{ed.snap();Object.assign(o,{x:0,y:0,w:doc.W,h:doc.H,r:0});ed.changed()}],['Mirror',()=>ed.set('mirror',!o.mirror)],['Circle / rectangle',()=>ed.set('round',!o.round)],
     ['Background: keep',()=>ed.set('bg','none')],['Background: remove (uses internet)',()=>{ed.set('bg','remove');loadSeg()}],['Background: blur (uses internet)',()=>{ed.set('bg','blur');loadSeg()}],['Background: green-screen key',()=>ed.set('bg','chroma')]]});
@@ -2746,11 +2747,12 @@ function drawExtra(g,o,w,h){if(o.t!=='live')return;const l=LIVE[o.id],v=l?.canva
   if((o.br??100)!==100||(o.co??100)!==100||(o.sa??100)!==100)g.filter=`brightness(${o.br??100}%) contrast(${o.co??100}%) saturate(${o.sa??100}%)`;const k=(o.fit==='contain'?Math.min:Math.max)(w/vw,h/vh),dw=vw*k,dh=vh*k;
   if(o.bg==='blur'&&l.ready){g.save();g.filter='blur(14px)';g.drawImage(v,-dw/2,-dh/2,dw,dh);g.restore()}
   g.drawImage(src,-dw/2,-dh/2,dw,dh);g.restore()}
+function setWhere(v){const a=freeW();sub.where=v;const b=freeW();if(!doc.layout&&a&&b!==a){const k=b/a;ed.pg.objs.forEach(o=>{if(o.t==='live'){o.x*=k;o.w*=k}})}relayout();ed.draw();const w=document.getElementById('where');if(w)w.value=v;document.querySelectorAll('.subpos button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))}
 const freeW=()=>sub.on&&sub.where==='right'?doc.W*(doc.W>doc.H?.72:.58):doc.W;
 async function addLive(kind,make){try{const {video,stream}=await make(),id=kind+Date.now().toString(36);LIVE[id]={video,stream,kind};await video.play();
     if(!video.videoWidth)await new Promise(r=>video.addEventListener('loadedmetadata',r,{once:true}));
     const W=freeW(),ratio=video.videoHeight/video.videoWidth||.5625;let w=kind==='camera'&&ed.pg.objs.some(o=>o.t==='live')?W*.3:W,h=w*ratio;if(h>doc.H){h=doc.H;w=h/ratio}
-    ed.add({t:'live',id,kind,x:w<W*.5?20:(W-w)/2,y:w<W*.5?doc.H-h-20:(doc.H-h)/2,w,h,mirror:kind==='camera',bg:'none',fit:kind==='camera'?'cover':'contain'});relayout();
+    if(kind==='camera'&&!ed.pg.objs.some(o=>o.t==='live')){w=W;h=doc.H}ed.add({t:'live',id,kind,x:w<W*.5?20:(W-w)/2,y:w<W*.5?doc.H-h-20:(doc.H-h)/2,w,h,mirror:kind==='camera',bg:'none',fit:kind==='camera'?'cover':'contain'});relayout();
     stream?.getVideoTracks()[0]?.addEventListener('ended',()=>toast('Screen sharing stopped'))}
   catch(e){toast(e.name==='NotAllowedError'?'Permission was not given':'Could not start: '+e.message)}}
 const asVideo=(stream)=>{const v=el('video',{muted:true,playsInline:true});v.srcObject=stream;return v};
@@ -2842,7 +2844,7 @@ $('#right').append(H4('Sound'),micSel,btn('🎙 Turn on microphone',startMic,'mi
   range('Screen',0,2,.05,1,v=>{level.screen=v;setVol('screen')}),el('div',{className:'meter'},el('i',{id:'m-screen'})),
   check('Noise reduction',true,v=>{noiseOn=v;if(mics.mic)startMic()}),check('Noise gate (silence between words)',false,v=>gateOn=v),
   H4('Subtitles'),langSel,btn('▶ Start subtitles',()=>listening?stopSpeech():startSpeech(),'subbtn'),check('Show subtitles & chat',true,v=>{sub.on=v;relayout()}),check('Print them into the video',true,v=>sub.burn=v,'burn'),
-  sel([['right','On the right side'],['bottom','At the bottom'],['top','At the top']],'right',v=>{sub.where=v;relayout()},'where'),fontSel,el('div',{className:'row'},btn('Installed fonts',installedFonts),btn('Font file…',fontFile)),
+  sel([['right','On the right side'],['bottom','At the bottom'],['top','At the top']],'right',v=>setWhere(v),'where'),fontSel,el('div',{className:'row'},btn('Installed fonts',installedFonts),btn('Font file…',fontFile)),
   range('Size',14,64,1,28,v=>sub.size=v),colour('Text colour','color'),colour('Box colour','box'),range('Box strength',0,1,.05,.65,v=>sub.opacity=v),
   H4('Video settings'),sel(Object.keys(SHAPES).map(k=>[k,'Shape '+k]),'16:9',k=>{if(rec){toast('Stop recording first');return}const [W,H]=SHAPES[k],kx=W/doc.W,ky=H/doc.H;doc.pages.forEach(p=>p.objs.forEach(o=>{o.x*=kx;o.y*=ky;const s=Math.min(kx,ky);o.w*=s;o.h*=s}));const ow=doc.W,oh=doc.H;doc.W=W;doc.H=H;for(const pg of doc.pages)for(const o of pg.objs){if(o.t==='text'){o.x*=W/ow;o.y*=H/oh;continue}o.x*=W/ow;o.w*=W/ow;o.y*=H/oh;o.h*=H/oh}ed.fit();relayout();for(const o of ed.pg.objs)if(o.t==='live'&&o.x+o.w>freeW()){o.w=Math.max(40,freeW()-o.x-10)};ed.draw()},'shape'),resSel,fpsSel,rateSel,fmtSel,
   H4('Your recordings'),el('small',{textContent:'A recording is only in memory until you press Save to computer. In Chrome and Edge a window opens to pick any folder or drive. Other browsers save to the Downloads folder.'}),takeBox);
@@ -2962,6 +2964,8 @@ if(LANGS.includes(navigator.language))langSel.value=navigator.language;
 $('#subbtn').after(el('small',{id:'substatus'}),check('Start subtitles by themselves when the microphone is on',true,v=>autoSub=v,'autosub'));
 setInterval(()=>{const s=$('#substatus');if(s)s.textContent=!SR()?'⚠ This browser has no automatic subtitles. Use Chrome, Edge or Safari. Typed chat still works.':listening?'● Listening — '+langSel.selectedOptions[0].textContent.split(' — ').pop():mics.mic?'Subtitles are off. Press Start subtitles.':'Turn on the microphone and the subtitles start by themselves.';
   const d=curDoc(),l=$('#doclabel');if(l)l.textContent=d?`${d.name} — page ${d.n+1} of ${d.total}`:'No document open'},500);
+
+window.__subHint=()=>!SR()?'This browser cannot make automatic subtitles. Use Chrome, Edge or Safari. Typed chat still appears here.':navigator.brave?'Brave blocks the speech service, so automatic subtitles may not appear. Chrome or Edge will work. Typed chat appears here.':listening?'Listening. Your spoken words appear here as subtitles. Typed chat appears here too.':'Turn the microphone on and press Start subtitles. Typed chat appears here too.';
 /* ================= edit & export ================= */
 const ev=el('video',{playsInline:true,preload:'auto'}),ec=$('#ecanvas'),eg=ec.getContext('2d');
 const E={blob:null,name:'video',dur:0,start:0,end:0,cutA:0,cutB:0,rot:0,mirror:false,fx:{},mode:'off',norm:false,vol:1,noise:0,fade:false,title:'',burn:true,cues:[],style:{...sub},busy:false};
@@ -3089,7 +3093,7 @@ async function startCamAndMic(){await addCamera();if(!mics.mic)startMic()}
 setInterval(()=>emptyBox.classList.toggle('hide',$('#record').classList.contains('hide')||ed.pg.objs.some(o=>o.t==='live'))  ,400);
 let autoCam=true;try{autoCam=localStorage.getItem('rs_autocam')!=='0'}catch(e){}
 $('#addcam').after(check('Start the camera and microphone when this page opens',autoCam,v=>{try{localStorage.setItem('rs_autocam',v?'1':'0')}catch(e){}}));
-if(autoCam)setTimeout(()=>{const go=()=>{if(!ed.pg.objs.some(o=>o.t==='live'))startCamAndMic()};if(document.getElementById('wl'))window.addEventListener('wl-closed',()=>setTimeout(go,300),{once:true});else go()},700);
+if(autoCam)setTimeout(()=>{const go=()=>{if(!ed.pg.objs.some(o=>o.t==='live'))startCamAndMic()};if(document.getElementById('wl')&&!window.__wlClosed)window.addEventListener('wl-closed',()=>setTimeout(go,300),{once:true});else go()},700);
 
 /* collapsible sections: click a heading to fold it; the choice is remembered */
 const CLOSED={left:['Documents from your computer','Selected video','Picture effects'],eleft:[],right:[],eright:[]};
@@ -3114,6 +3118,10 @@ $('header').append(sideBtn('◧ Left panel','Hide or show the left panel for a b
   const upd=()=>box.classList.toggle('hide',!!(ev.videoWidth||ev.duration>0));
   ev.addEventListener('loadedmetadata',upd);ev.addEventListener('emptied',upd);upd();
 })();
+
+(function(){const row=el('div',{className:'subpos row'});
+ [['right','Subtitles right'],['bottom','Subtitles bottom'],['top','Subtitles top']].forEach(([v,t])=>{const b=btn(t,()=>{setWhere(v)});b.dataset.v=v;b.classList.toggle('on',sub.where===v);row.append(b)});
+ const lb=$('#layouts');lb.after(el('small',{textContent:'Many people on screen? Put subtitles at the bottom or top and the pictures use the full width:'}),row)})();
 
 (function(){
 var NAME_Q='Please type your name and tell me what you would like to do today.';
@@ -3238,7 +3246,7 @@ function arm(){var go=function(){['pointerdown','keydown','touchstart'].forEach(
 function finish(save){
   var name=$('#wlname',root).value.trim(),pi=+$('#wlpurpose',root).value,note=$('#wlnote',root).value.trim();
   if(save){ls('wl_name',name);ls('wl_purpose',String(pi));ls('wl_note',note)}
-  closed=true;window.dispatchEvent(new Event('wl-closed'));timers.forEach(clearTimeout);try{SYN&&SYN.cancel()}catch(e){}talk(false);musicStop();
+  closed=true;window.__wlClosed=true;window.dispatchEvent(new Event('wl-closed'));timers.forEach(clearTimeout);try{SYN&&SYN.cancel()}catch(e){}talk(false);musicStop();
   root.classList.add('out');var r=root;setTimeout(function(){r.remove()},600);root=null;
   var who=document.getElementById('wlwho');if(who)who.textContent=name?'Welcome, '+name:'';
   var tab=save?PURPOSES[pi][0]:'';if(tab){var b=document.querySelector('header [data-tab="'+tab+'"]');if(b)b.click()}
