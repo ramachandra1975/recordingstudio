@@ -34,6 +34,10 @@ aside label{display:flex;align-items:center;gap:6px;margin:3px 0}aside label inp
 @media(max-width:800px){header{flex-wrap:wrap;gap:4px}header b{flex:1 0 100%}#bar,.bar,footer{flex-wrap:wrap}}
 #layouts{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}#layouts button{margin:0;padding:6px 2px;font-size:12px}#layouts button.on{background:#1a73e8;color:#fff}
 #files{max-height:200px;overflow:auto}#files button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}aside small{display:block;color:#555;margin:2px 0 4px}
+aside details>summary{cursor:pointer;font-size:12px;text-transform:uppercase;color:#555;font-weight:700;margin:8px 0 4px;list-style:none}
+aside details>summary::-webkit-details-marker{display:none}aside details>summary::before{content:'▸ '}aside details[open]>summary::before{content:'▾ '}
+.fxbox details>summary{text-transform:none;font-weight:600;color:#222;margin:6px 0 2px}.fxbox.off{opacity:.55}
+header{display:flex;align-items:center;gap:6px}header .sidebtn{margin-left:auto;font-size:12px;padding:4px 8px}header .sidebtn~.sidebtn{margin-left:0}
 </style>
 </head>
 <body>
@@ -2511,6 +2515,109 @@ async function unzip(buf){const v=new DataView(buf),u=new Uint8Array(buf),out={}
     out[name]=dec.decode(d);p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true)}
   return out}
 const xesc=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/* ===== picture effects: one WebGL pass, like a Kdenlive effect stack (works in every browser with WebGL) ===== */
+const FXDEF=[ /* key, label, min, max, default, step, group */
+ ['sharp','Sharpen',0,300,0,1,'Sharpness'],['srad','Sharpen radius',1,4,1.5,.1,'Sharpness'],['blur','Blur / soften',0,100,0,1,'Sharpness'],['dn','Remove video noise',0,100,0,1,'Sharpness'],
+ ['exp','Exposure',-100,100,0,1,'Light'],['bri','Brightness',-100,100,0,1,'Light'],['con','Contrast',-100,100,0,1,'Light'],['gam','Gamma',-100,100,0,1,'Light'],['sh','Shadows (lift dark parts)',-100,100,0,1,'Light'],['hi','Highlights (tame bright parts)',-100,100,0,1,'Light'],
+ ['sat','Saturation',-100,100,0,1,'Colour'],['vib','Vibrance',-100,100,0,1,'Colour'],['hue','Hue',-180,180,0,1,'Colour'],['temp','Temperature (cool to warm)',-100,100,0,1,'Colour'],['tint','Tint (green to magenta)',-100,100,0,1,'Colour'],
+ ['gray','Black and white',0,100,0,1,'Looks'],['sepia','Sepia',0,100,0,1,'Looks'],['inv','Invert (negative)',0,100,0,1,'Looks'],['post','Posterise',0,100,0,1,'Looks'],
+ ['vig','Vignette',0,100,0,1,'Effects'],['grain','Film grain',0,100,0,1,'Effects'],['glow','Glow',0,100,0,1,'Effects'],['pix','Pixelate',0,100,0,1,'Effects'],['edge','Outline (edges)',0,100,0,1,'Effects'],['emb','Emboss',0,100,0,1,'Effects'],['zoom','Zoom in',100,300,100,1,'Effects']];
+const FXLOOKS={
+ 'Natural (no effects)':{},
+ 'Crisp and clear':{sharp:90,dn:15,con:12,vib:15},
+ 'Very sharp':{sharp:190,srad:1.2,con:8},
+ 'Soft glow':{glow:45,blur:8,bri:6},
+ 'Soft skin (webcam)':{blur:12,glow:15,bri:4,sat:5,dn:25},
+ 'Vivid':{sat:35,vib:25,con:15},
+ 'Cinematic':{con:20,sat:-10,temp:12,tint:-6,vig:35,sh:-10,hi:-12,sharp:40},
+ 'Warm':{temp:35,sat:10},
+ 'Cool':{temp:-35},
+ 'Black and white':{gray:100,con:15},
+ 'Old film':{sepia:70,grain:45,vig:50,con:10},
+ 'Dramatic':{con:35,sh:-25,hi:-20,vig:30,sat:10,sharp:60},
+ 'Low light boost':{exp:35,sh:40,dn:50,sat:10},
+ 'Comic outline':{edge:60,post:55,sat:30},
+ 'Retro pixels':{pix:60,post:40}};
+const FX=(()=>{let gl=null,cv=null,prog=null,tex=null,U={},ok=null,t0=performance.now();
+  const VS='attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+  const FS=`precision highp float;varying vec2 uv;uniform sampler2D T;uniform vec2 px;uniform vec2 sz;uniform float tm;
+${FXDEF.map(d=>`uniform float u_${d[0]};`).join('')}
+vec3 S(vec2 c){return texture2D(T,c).rgb;}
+float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec3 blur3(vec2 q,float r){vec3 a=vec3(0.);float ws=0.;for(int i=0;i<9;i++){vec2 o=vec2(mod(float(i),3.)-1.,floor(float(i)/3.)-1.);float w=(o.x==0.?2.:1.)*(o.y==0.?2.:1.);a+=S(q+o*px*r)*w;ws+=w;}return a/ws;}
+void main(){
+ vec2 q=(uv-.5)/(u_zoom/100.)+.5;
+ if(u_pix>0.){vec2 g=px*(1.+u_pix*.6);q=(floor(q/g)+.5)*g;}
+ float al=texture2D(T,q).a;vec3 c=S(q);
+ if(u_dn>0.){float s2=.0015+u_dn*.0012;vec3 acc=c;float ws=1.;for(int i=0;i<9;i++){vec2 o=vec2(mod(float(i),3.)-1.,floor(float(i)/3.)-1.);if(o.x==0.&&o.y==0.)continue;vec3 n=S(q+o*px*1.5);vec3 d=n-c;float w=exp(-dot(d,d)/s2);acc+=n*w;ws+=w;}c=acc/ws;}
+ if(u_blur>0.){c=mix(c,blur3(q,1.+u_blur*.12),min(1.,u_blur/12.));if(u_blur>40.)c=blur3(q,1.+u_blur*.2);}
+ if(u_sharp>0.){vec3 b=blur3(q,u_srad);c+=(c-b)*(u_sharp/100.)*1.6;}
+ if(u_glow>0.){vec3 g=vec3(0.);for(int i=0;i<9;i++){vec2 o=vec2(mod(float(i),3.)-1.,floor(float(i)/3.)-1.);g+=max(S(q+o*px*9.)-.5,0.);}c+=g/9.*(u_glow/100.)*2.2;}
+ if(u_edge>0.||u_emb>0.){float tl=L(S(q+px*vec2(-1.,1.))),t=L(S(q+px*vec2(0.,1.))),tr=L(S(q+px*vec2(1.,1.))),l=L(S(q+px*vec2(-1.,0.))),r=L(S(q+px*vec2(1.,0.))),bl=L(S(q+px*vec2(-1.,-1.))),b=L(S(q+px*vec2(0.,-1.))),br=L(S(q+px*vec2(1.,-1.)));
+  float gx=-tl-2.*l-bl+tr+2.*r+br,gy=-tl-2.*t-tr+bl+2.*b+br;float g=clamp(sqrt(gx*gx+gy*gy)*3.,0.,1.);
+  c=mix(c,c*(1.-g),u_edge/100.);float e=(br-tl)*2.;c=mix(c,vec3(.5+e),u_emb/100.);}
+ c*=pow(2.,u_exp/50.);c+=u_bri/200.;
+ c=(c-.5)*(u_con>=0.?1.+u_con/50.:1.+u_con/100.)+.5;
+ c=pow(max(c,0.),vec3(1./pow(2.,u_gam/50.)));
+ float lu=L(c);c+=u_sh/200.*(1.-smoothstep(0.,.55,lu));c+=u_hi/200.*smoothstep(.45,1.,lu);
+ c.r*=1.+u_temp/250.;c.b*=1.-u_temp/250.;c.g*=1.-u_tint/300.;c.r*=1.+max(u_tint,0.)/600.;c.b*=1.+max(u_tint,0.)/600.;
+ if(u_hue!=0.){float a=radians(u_hue),ca=cos(a),sa=sin(a);mat3 m=mat3(.299+.701*ca+.168*sa,.299-.299*ca-.328*sa,.299-.300*ca+1.25*sa,.587-.587*ca+.330*sa,.587+.413*ca+.035*sa,.587-.588*ca-1.05*sa,.114-.114*ca-.497*sa,.114-.114*ca+.292*sa,.114+.886*ca-.203*sa);c=m*c;}
+ lu=L(c);float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));
+ c=mix(vec3(lu),c,1.+u_sat/100.);c=mix(vec3(lu),c,1.+u_vib/100.*(1.-(mx-mn)));
+ c=mix(c,vec3(L(c)),u_gray/100.);
+ vec3 se=vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131)));c=mix(c,se,u_sepia/100.);
+ c=mix(c,1.-c,u_inv/100.);
+ if(u_post>0.){float n=mix(64.,3.,u_post/100.);c=floor(c*n+.5)/n;}
+ float d=distance(uv,vec2(.5))*1.414;c*=1.-u_vig/100.*smoothstep(.3,1.,d);
+ if(u_grain>0.){float n=fract(sin(dot(uv*sz+tm,vec2(12.9898,78.233)))*43758.5453)-.5;c+=n*u_grain/200.;}
+ gl_FragColor=vec4(clamp(c,0.,1.),al);}`;
+  function init(){if(ok!==null)return ok;try{cv=document.createElement('canvas');gl=cv.getContext('webgl',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});if(!gl)throw 0;
+    const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+    prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error('link');gl.useProgram(prog);
+    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const loc=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    for(const n of ['px','sz','tm','T',...FXDEF.map(d=>'u_'+d[0])])U[n]=gl.getUniformLocation(prog,n);
+    tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);ok=true}catch(e){ok=false;console.warn('Picture effects unavailable',e)}return ok}
+  const hasRaw=p=>!!p&&FXDEF.some(d=>d[0]!=='srad'&&(p[d[0]]??d[4])!==d[4]),has=p=>!off&&hasRaw(p);
+  /* returns {c,w,h}: a canvas holding the processed picture, or null when nothing to do / no WebGL */
+  let cap=1920,off=false,slow=0,used=false;
+  function run(src,w,h,p,fixed){if(!(fixed?hasRaw(p):has(p))||!init())return null;const ts=performance.now(),k=Math.min(1,(fixed||cap)/Math.max(w,h)),W=Math.max(2,Math.round(w*k)),H=Math.max(2,Math.round(h*k));
+    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}gl.viewport(0,0,W,H);
+    gl.bindTexture(gl.TEXTURE_2D,tex);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src)}catch(e){return null}
+    gl.uniform1i(U.T,0);gl.uniform2f(U.px,1/W,1/H);gl.uniform2f(U.sz,W,H);gl.uniform1f(U.tm,((performance.now()-t0)%1000)/1000);
+    for(const d of FXDEF)gl.uniform1f(U['u_'+d[0]],p[d[0]]??d[4]);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!fixed)api.used=true;
+    return{c:cv,w:W,h:H}}
+  function guard(ms){if(off)return;if(ms>110){if(++slow>=4){slow=0;if(cap>360)cap=Math.max(360,Math.round(cap*.6));else{off=true;toast('Picture effects were switched off because this computer is too slow for them. In Edit, exports still include them. Press Reset all effects to try again.')}}}else slow=0}
+  const api={has,run,init,guard,get cap(){return cap},get off(){return off},reset(){off=false;cap=1920;slow=0},set used(v){used=v},get used(){return used}};return api})();
+/* ===== sound modes: clean, equalise, even out and (for some modes) add room, live and for exported sound ===== */
+const MODES={
+ off:{name:'Natural (no change)',nr:0},
+ clear:{name:'Crystal clear voice',hp:100,eq:[[200,'peaking',-3,1],[400,'peaking',-2,1.2],[3200,'peaking',4,1],[6500,'highshelf',3]],comp:{th:-26,ratio:4,atk:.004,rel:.18,gain:4},nr:2,gate:true},
+ podcast:{name:'Podcast / interview',hp:80,eq:[[110,'lowshelf',3],[300,'peaking',-2.5,1],[4000,'peaking',3,1],[10000,'highshelf',2]],comp:{th:-22,ratio:3,atk:.006,rel:.2,gain:3},nr:2,gate:true},
+ hall:{name:'Hall / large room (cuts echo and boom)',hp:140,eq:[[180,'peaking',-5,.9],[300,'peaking',-3,1],[2500,'peaking',4,1],[5500,'peaking',3,1.2]],comp:{th:-28,ratio:5,atk:.004,rel:.15,gain:5},nr:3,gate:true},
+ cinema:{name:'Cinema (rich, wide, voice forward)',hp:60,eq:[[90,'lowshelf',4],[250,'peaking',-1.5,1],[3000,'peaking',3,1],[9000,'highshelf',3.5]],comp:{th:-20,ratio:2.5,atk:.01,rel:.25,gain:2},rev:{mix:.12,sec:1.1,decay:3},nr:1},
+ concert:{name:'Concert hall (adds spacious echo)',hp:70,eq:[[100,'lowshelf',1.5],[8000,'highshelf',2]],comp:{th:-18,ratio:2,atk:.01,rel:.3,gain:2},rev:{mix:.32,sec:2.6,decay:2.4},nr:1},
+ studio:{name:'Studio (tight and bright)',hp:85,eq:[[120,'lowshelf',1.5],[2500,'peaking',2,1],[9000,'highshelf',3]],comp:{th:-22,ratio:3.2,atk:.004,rel:.15,gain:3},rev:{mix:.05,sec:.35,decay:4},nr:2,gate:true},
+ phone:{name:'Telephone / call',hp:320,lp:3400,eq:[[1500,'peaking',3,1]],comp:{th:-24,ratio:4,atk:.005,rel:.2,gain:4},nr:2,gate:true},
+ music:{name:'Music (full and polished, no noise removal)',hp:30,eq:[[80,'lowshelf',2],[12000,'highshelf',2.5]],comp:{th:-14,ratio:2,atk:.02,rel:.3,gain:1.5},rev:{mix:.08,sec:.9,decay:3},nr:0},
+ noisy:{name:'Noisy place / outdoors',hp:180,eq:[[250,'peaking',-3,1],[3000,'peaking',4.5,1]],comp:{th:-30,ratio:6,atk:.003,rel:.15,gain:7},nr:3,gate:true},
+ whisper:{name:'Quiet voice boost',hp:100,eq:[[3000,'peaking',3,1]],comp:{th:-40,ratio:6,atk:.003,rel:.2,gain:12},nr:3,gate:true}};
+let liveMode='clear';
+function impulse(ctx,sec,decay){const sr=ctx.sampleRate,n=Math.max(1,Math.floor(sr*sec)),b=ctx.createBuffer(2,n,sr);let seed=7;const rn=()=>{seed=(seed*16807)%2147483647;return seed/2147483647*2-1};
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);let lp=0;for(let i=0;i<n;i++){lp+=(rn()-lp)*.45;d[i]=lp*Math.pow(1-i/n,decay)}}return b}
+function buildChain(ctx,m){const input=ctx.createGain();let node=input;const add=n=>{node.connect(n);node=n};
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=m.hp||20;hp.Q.value=.7;add(hp);
+  if(m.lp){const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=m.lp;add(lp)}
+  for(const [f,t,g,q] of m.eq||[]){const b=ctx.createBiquadFilter();b.type=t;b.frequency.value=f;b.gain.value=g;b.Q.value=q||1;add(b)}
+  if(m.comp){const c=ctx.createDynamicsCompressor();c.threshold.value=m.comp.th;c.knee.value=12;c.ratio.value=m.comp.ratio;c.attack.value=m.comp.atk;c.release.value=m.comp.rel;add(c);const mk=ctx.createGain();mk.gain.value=Math.pow(10,m.comp.gain/20);add(mk)}
+  const out=ctx.createGain(),dry=ctx.createGain();node.connect(dry);dry.connect(out);
+  if(m.rev){const cv=ctx.createConvolver();cv.buffer=impulse(ctx,m.rev.sec,m.rev.decay);const wet=ctx.createGain();wet.gain.value=m.rev.mix*1.6;dry.gain.value=1-m.rev.mix*.4;node.connect(cv);cv.connect(wet);wet.connect(out)}
+  const lim=ctx.createDynamicsCompressor();lim.threshold.value=-2;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.08;out.connect(lim);return{input,output:lim}}
+/* whole recording through a sound mode (used when exporting) */
+async function runMode(data,sr,key){const m=MODES[key];if(!m||key==='off')return data;const len=data[0].length,ctx=new OfflineAudioContext(data.length,len,sr),b=ctx.createBuffer(data.length,len,sr);data.forEach((d,c)=>b.copyToChannel(d,c));
+  const s=ctx.createBufferSource();s.buffer=b;const ch=buildChain(ctx,m);s.connect(ch.input);ch.output.connect(ctx.destination);s.start();const r=await ctx.startRendering();return data.map((_,c)=>r.getChannelData(c).slice())}
+function normalise(data,peak=.89){let mx=0;for(const d of data)for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>mx)mx=a}if(mx>1e-4){const g=Math.min(6,peak/mx);if(Math.abs(g-1)>.02)for(const d of data)for(let i=0;i<d.length;i++)d[i]*=g}return data}
 const btn=(t,f,id)=>el('button',{textContent:t,onclick:f,id:id||''});
 const sel=(opts,val,fn,id)=>{const s=el('select',{id:id||''},...opts.map(o=>{const [v,t]=Array.isArray(o)?o:[o,o];return el('option',{value:v,textContent:t})}));s.value=val;if(fn)s.onchange=()=>fn(s.value);return s};
 const check=(label,on,fn,id)=>{const c=el('input',{type:'checkbox',checked:on,id:id||''});if(fn)c.onchange=()=>fn(c.checked);return el('label',{},c,label)};
@@ -2583,6 +2690,7 @@ function drawExtra(g,o,w,h){if(o.t!=='live')return;const l=LIVE[o.id],v=l?.canva
   let src=v,vw=v.videoWidth||v.width,vh=v.videoHeight||v.height;
   if(o.bg==='chroma'){const k=Math.min(1,640/vw);work.width=vw*k;work.height=vh*k;wg.drawImage(v,0,0,work.width,work.height);const d=wg.getImageData(0,0,work.width,work.height),p=d.data;for(let i=0;i<p.length;i+=4){const x=p[i+1]-Math.max(p[i],p[i+2]);if(x>20)p[i+3]=x>60?0:255-(x-20)*6}wg.putImageData(d,0,0);src=work;vw=work.width;vh=work.height}
   if((o.bg==='remove'||o.bg==='blur')&&l.ready){src=l.cut;vw=src.width;vh=src.height}
+  if(FX.has(o.fx)){const r=FX.run(src,vw,vh,o.fx);if(r){src=r.c;vw=r.w;vh=r.h}}
   g.save();g.beginPath();if(o.round)g.ellipse(0,0,w/2,h/2,0,0,7);else g.rect(-w/2,-h/2,w,h);g.clip();if(o.fit==='contain'&&l.kind!=='doc')rect(g,-w/2,-h/2,w,h,'#111');if(o.mirror)g.scale(-1,1);
   if((o.br??100)!==100||(o.co??100)!==100||(o.sa??100)!==100)g.filter=`brightness(${o.br??100}%) contrast(${o.co??100}%) saturate(${o.sa??100}%)`;const k=(o.fit==='contain'?Math.min:Math.max)(w/vw,h/vh),dw=vw*k,dh=vh*k;
   if(o.bg==='blur'&&l.ready){g.save();g.filter='blur(14px)';g.drawImage(v,-dw/2,-dh/2,dw,dh);g.restore()}
@@ -2606,12 +2714,12 @@ function turnOff(){for(const id in LIVE){LIVE[id].stream?.getTracks().forEach(t=
 let ac,mixOut,mics={},micStream=null;const level={mic:1,screen:1},muted={};let noiseOn=true,gateOn=false;
 function audio(){if(!ac){ac=new AudioContext();mixOut=ac.createMediaStreamDestination()}ac.resume();return ac}
 function connect(name,stream){audio();disconnect(name);const src=ac.createMediaStreamSource(stream),hp=ac.createBiquadFilter(),gate=ac.createGain(),vol=ac.createGain(),an=ac.createAnalyser();
-  hp.type='highpass';hp.frequency.value=name==='mic'&&noiseOn?90:0;an.fftSize=512;src.connect(hp);hp.connect(an);hp.connect(gate);gate.connect(vol);vol.connect(mixOut);vol.gain.value=muted[name]?0:level[name];mics[name]={src,hp,gate,vol,an,stream,buf:new Float32Array(512),open:0}}
+  hp.type='highpass';hp.frequency.value=name==='mic'&&noiseOn?90:0;an.fftSize=512;src.connect(hp);hp.connect(an);if(name==='mic'&&MODES[liveMode]&&liveMode!=='off'){const ch=buildChain(ac,MODES[liveMode]);hp.connect(ch.input);ch.output.connect(gate)}else hp.connect(gate);gate.connect(vol);vol.connect(mixOut);vol.gain.value=muted[name]?0:level[name];mics[name]={src,hp,gate,vol,an,stream,buf:new Float32Array(512),open:0}}
 function disconnect(name){if(mics[name]){mics[name].src.disconnect();mics[name].vol.disconnect();delete mics[name]}}
 const setVol=name=>{if(mics[name])mics[name].vol.gain.value=muted[name]?0:level[name]};
 async function startMic(){try{micStream?.getTracks().forEach(t=>t.stop());micStream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:micSel.value||undefined,noiseSuppression:noiseOn,echoCancellation:noiseOn,autoGainControl:noiseOn}});connect('mic',micStream);devices();autoSubs();$('#micbtn').textContent='🎙 Microphone is on';return true}catch(e){toast('Microphone permission was not given');return false}}
 function meters(){for(const name of ['mic','screen']){const m=mics[name],bar=$('#m-'+name);if(!bar)continue;let rms=0;if(m){m.an.getFloatTimeDomainData(m.buf);for(const x of m.buf)rms+=x*x;rms=Math.sqrt(rms/m.buf.length);
-      if(name==='mic'){if(!gateOn||rms>.018)m.open=performance.now()+350;m.gate.gain.setTargetAtTime(performance.now()<m.open?1:.08,ac.currentTime,.03)}}bar.style.width=Math.min(100,rms*400)+'%'}}
+      if(name==='mic'){const useGate=gateOn||(MODES[liveMode]&&MODES[liveMode].gate);m.floor=m.floor===undefined?rms:(rms<m.floor?rms:m.floor*1.004+1e-6);const thr=Math.max(.008,m.floor*3);if(!useGate||rms>thr)m.open=performance.now()+400;m.gate.gain.setTargetAtTime(performance.now()<m.open?1:.1,ac.currentTime,.04)}}bar.style.width=Math.min(100,rms*400)+'%'}}
 
 /* ================= subtitles from speech ================= */
 const LANGS='en-IN en-US en-GB en-AU te-IN hi-IN ta-IN kn-IN ml-IN mr-IN bn-IN gu-IN pa-IN ur-IN or-IN as-IN ne-NP si-LK sa-IN es-ES es-MX fr-FR de-DE it-IT pt-BR pt-PT ru-RU uk-UA pl-PL nl-NL sv-SE nb-NO da-DK fi-FI cs-CZ sk-SK hu-HU ro-RO bg-BG el-GR hr-HR sr-RS sl-SI lt-LT lv-LV et-EE tr-TR ar-SA ar-EG he-IL fa-IR id-ID ms-MY th-TH vi-VN fil-PH my-MM km-KH lo-LA zh-CN zh-TW zh-HK ja-JP ko-KR mn-MN kk-KZ uz-UZ az-AZ hy-AM ka-GE sw-KE am-ET zu-ZA af-ZA is-IS ca-ES eu-ES gl-ES'.split(' ');
@@ -2695,7 +2803,8 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
 
 /* a worker keeps the picture moving even when you switch to another window */
 const ticker=new Worker(URL.createObjectURL(new Blob(['let h;const go=f=>{clearInterval(h);h=setInterval(()=>postMessage(0),1000/f)};go(30);onmessage=e=>go(e.data)'],{type:'text/javascript'})));
-ticker.onmessage=()=>{meters();segStep();if(!$('#record').classList.contains('hide'))ed.draw();if(rec&&!pausedAt)ed.render(outG,out.width/doc.W,true);$('#clock').textContent=rec?(pausedAt?'❚❚ ':'● ')+hms(recTime()):'0:00';editFrame()};
+let lastEnd=0;ticker.onmessage=()=>{const t0=performance.now();if(t0-lastEnd<(1000/fps)*.6)return;try{tickBody()}finally{lastEnd=performance.now();if(FX.used){FX.used=false;FX.guard(lastEnd-t0)}}};
+function tickBody(){meters();segStep();if(!$('#record').classList.contains('hide'))ed.draw();if(rec&&!pausedAt)ed.render(outG,out.width/doc.W,true);$('#clock').textContent=rec?(pausedAt?'❚❚ ':'● ')+hms(recTime()):'0:00';editFrame()}
 /* ===== screen layouts, documents from your computer, automatic subtitles ===== */
 doc.layout=null;
 const LAYOUTS=[['full','Full screen'],['half','Half and half'],['stack','Top and bottom'],['big3','One big, three small'],['quad','Four screens'],['pip','Picture in picture']];
@@ -2804,7 +2913,7 @@ setInterval(()=>{const s=$('#substatus');if(s)s.textContent=!SR()?'⚠ This brow
   const d=curDoc(),l=$('#doclabel');if(l)l.textContent=d?`${d.name} — page ${d.n+1} of ${d.total}`:'No document open'},500);
 /* ================= edit & export ================= */
 const ev=el('video',{playsInline:true,preload:'auto'}),ec=$('#ecanvas'),eg=ec.getContext('2d');
-const E={blob:null,name:'video',dur:0,start:0,end:0,cutA:0,cutB:0,rot:0,mirror:false,br:100,co:100,sa:100,vol:1,noise:0,fade:false,title:'',burn:true,cues:[],style:{...sub},busy:false};
+const E={blob:null,name:'video',dur:0,start:0,end:0,cutA:0,cutB:0,rot:0,mirror:false,fx:{},mode:'off',norm:false,vol:1,noise:0,fade:false,title:'',burn:true,cues:[],style:{...sub},busy:false};
 const cleanCache={};
 async function openBlob(blob,name){if(E.busy)return;ev.pause();cleanCache.key=null;E.blob=blob;E.name=name;ev.src=URL.createObjectURL(blob);
   await new Promise((res,rej)=>{ev.onloadedmetadata=res;ev.onerror=rej}).catch(()=>toast('This browser cannot open that video'));
@@ -2816,7 +2925,7 @@ function sizeEdit(){if(!ev.videoWidth)return;const W=turned()?ev.videoHeight:ev.
 const keep=t=>t>=E.start-.01&&t<=E.end&&!(E.cutB>E.cutA&&t>E.cutA&&t<E.cutB);
 function paintEdit(g,W,H,t){g.setTransform(1,0,0,1,0,0);rect(g,0,0,W,H,'#000');if(!ev.videoWidth)return;
   const vw=turned()?ev.videoHeight:ev.videoWidth,vh=turned()?ev.videoWidth:ev.videoHeight,k=Math.min(W/vw,H/vh);
-  g.save();g.translate(W/2,H/2);g.rotate(E.rot*Math.PI/180);if(E.mirror)g.scale(-1,1);g.filter=`brightness(${E.br}%) contrast(${E.co}%) saturate(${E.sa}%)`;g.drawImage(ev,-ev.videoWidth*k/2,-ev.videoHeight*k/2,ev.videoWidth*k,ev.videoHeight*k);g.restore();
+  g.save();g.translate(W/2,H/2);g.rotate(E.rot*Math.PI/180);if(E.mirror)g.scale(-1,1);let s=ev;if(FX.has(E.fx)){const r=FX.run(ev,ev.videoWidth,ev.videoHeight,E.fx,E.busy?4096:undefined);if(r)s=r.c}g.drawImage(s,-ev.videoWidth*k/2,-ev.videoHeight*k/2,ev.videoWidth*k,ev.videoHeight*k);g.restore();
   if(E.burn){const now=E.cues.filter(c=>t>=c.start&&(E.style.where==='right'||t<=Math.max(c.end,c.start+1.5)));if(now.length)textPanel(g,W,H,now.slice(-30),E.style)}
   if(E.title){g.save();g.font=`bold ${H*.055}px "${E.style.font}", sans-serif`;g.textBaseline='top';const w=g.measureText(E.title).width+30;rect(g,20,20,w,H*.055+26,'#000a');g.fillStyle='#fff';g.fillText(E.title,35,33);g.restore()}
   if(E.fade){const a=Math.max(0,1-(t-E.start),1-(E.end-t));if(a>0)rect(g,0,0,W,H,`rgba(0,0,0,${Math.min(1,a)})`)}}
@@ -2835,15 +2944,15 @@ async function denoise(data,strength){const N=1024,hop=256,win=Float32Array.from
   /* noise profile from the quietest tenth of sampled frames */
   const step=Math.max(1,Math.floor(frames/1500)),samples=[];for(let f=0;f<frames;f+=step){load(f);const m=new Float32Array(N/2+1);let e=0;for(let k=0;k<=N/2;k++){m[k]=Math.hypot(re[k],im[k]);e+=m[k]*m[k]}samples.push([e,m])}
   samples.sort((a,b)=>a[0]-b[0]);const quiet=samples.slice(0,Math.max(4,samples.length/10|0)),noise=new Float32Array(N/2+1);for(const [,m] of quiet)for(let k=0;k<=N/2;k++)noise[k]+=m[k]/quiet.length;
-  const out=new Float32Array(data.length),prev=new Float32Array(N/2+1).fill(1),over=strength>1?3:1.8,floor=strength>1?.06:.15;
+  const out=new Float32Array(data.length),prev=new Float32Array(N/2+1).fill(1),over=strength>2?4.2:strength>1?3:1.8,floor=strength>2?.03:strength>1?.06:.15;
   for(let f=0;f<frames;f++){load(f);for(let k=0;k<=N/2;k++){const mag=Math.hypot(re[k],im[k])+1e-12;let gain=Math.max(floor,1-over*noise[k]/mag);gain=prev[k]=gain>prev[k]?gain:prev[k]*.6+gain*.4;re[k]*=gain;im[k]*=gain;if(k&&k<N/2){re[N-k]*=gain;im[N-k]*=gain}}
     fft(re,im,true);for(let i=0;i<N;i++)out[f*hop+i]+=re[i]*win[i]/1.5;if(f%3000===2999){toast('Reducing noise… '+Math.round(f/frames*100)+'%');await new Promise(r=>setTimeout(r))}}
   return out}
 const segments=()=>{const s=E.cutB>E.cutA?[[E.start,Math.min(E.cutA,E.end)],[Math.max(E.cutB,E.start),E.end]]:[[E.start,E.end]];return s.filter(([a,b])=>b-a>.05)};
 /* trimmed, cleaned sound as one AudioBuffer (null if the video is silent) */
 async function editedSound(){let buf;try{buf=await decode(E.blob)}catch(e){return null}
-  const sr=buf.sampleRate,ch=Math.min(2,buf.numberOfChannels),key=E.noise+'|'+E.name;
-  if(cleanCache.key!==key){const data=[];for(let c=0;c<ch;c++){const d=buf.getChannelData(c);data.push(E.noise?await denoise(d,E.noise):d)}cleanCache.key=key;cleanCache.data=data}
+  const sr=buf.sampleRate,ch=Math.min(2,buf.numberOfChannels),key=E.noise+'|'+E.mode+'|'+E.norm+'|'+E.name;
+  if(cleanCache.key!==key){const data=[];for(let c=0;c<ch;c++){const d=buf.getChannelData(c);data.push(E.noise?await denoise(d,E.noise):d)}let proc=data;if(E.mode!=='off'){toast('Applying sound mode…');proc=await runMode(data,sr,E.mode)}else if(E.norm)proc=data.map(d=>d.slice());if(E.norm)normalise(proc);cleanCache.key=key;cleanCache.data=proc}
   const parts=segments().map(([a,b])=>[Math.floor(a*sr),Math.min(buf.length,Math.floor(b*sr))]).filter(([a,b])=>b>a),total=parts.reduce((n,[a,b])=>n+b-a,0);if(!total)return null;
   const res=new AudioBuffer({length:total,numberOfChannels:ch,sampleRate:sr});
   for(let c=0;c<ch;c++){const to=res.getChannelData(c);let at=0;for(const [a,b] of parts){to.set(cleanCache.data[c].subarray(a,b),at);at+=b-a}for(let i=0;i<total;i++)to[i]*=E.vol;if(E.fade){const n=Math.min(sr,total/2|0);for(let i=0;i<n;i++){to[i]*=i/n;to[total-1-i]*=i/n}}}
@@ -2875,15 +2984,48 @@ const adj=(label,key,min,max,step)=>range(label,min,max,step,E[key],v=>E[key]=v)
 $('#ebar').append(btn('Open a video file…',()=>pickFile('video/*,audio/*',f=>{E.cues=[];E.style={...sub};E.burn=true;$('#eburn').checked=true;openBlob(f,f.name.replace(/\.[^.]+$/,''))}),'eopen'),
   eres,eshape,vfmt,btn('⬇ Export video',exportVideo,'exvideo'),afmt,btn('⬇ Export sound only',exportAudio,'exaudio'),btn('Subtitles .srt',()=>saveSubs(shifted(),'srt',E.name)),btn('.vtt',()=>saveSubs(shifted(),'vtt',E.name)),btn('.txt',()=>saveSubs(shifted(),'txt',E.name)));
 $('#eleft').append(H4('Trim (seconds)'),timeRow('Start at','tstart','start'),timeRow('End at','tend','end'),H4('Cut out a middle part'),timeRow('From','cuta','cutA'),timeRow('To','cutb','cutB'),
-  H4('Picture'),btn('Rotate 90°',()=>{E.rot=(E.rot+90)%360;sizeEdit()}),btn('Mirror',()=>E.mirror=!E.mirror),adj('Brightness','br',40,180,1),adj('Contrast','co',40,180,1),adj('Colour','sa',0,200,1),check('Fade in and out',false,v=>E.fade=v),
+  H4('Picture'),btn('Rotate 90°',()=>{E.rot=(E.rot+90)%360;sizeEdit()}),btn('Mirror',()=>E.mirror=!E.mirror),check('Fade in and out',false,v=>E.fade=v),
   el('input',{type:'text',placeholder:'Title on screen',oninput:e=>E.title=e.target.value}),
-  H4('Sound'),adj('Volume','vol',0,3,.1),sel([[0,'Noise reduction: off'],[1,'Noise reduction: light'],[2,'Noise reduction: strong']],0,v=>E.noise=+v,'noise'));
+  H4('Sound'),adj('Volume','vol',0,3,.1),sel([[0,'Noise reduction: off'],[1,'Noise reduction: light'],[2,'Noise reduction: strong'],[3,'Noise reduction: very strong']],0,v=>E.noise=+v,'noise'));
 $('#eright').append(H4('Subtitles'),check('Print subtitles into the exported video',true,v=>E.burn=v,'eburn'),btn('+ Add line at current time',()=>{E.cues.push({start:ev.currentTime,end:ev.currentTime+3,text:'New subtitle'});E.cues.sort((a,b)=>a.start-b.start);cueEditor()}),btn('Import .srt',()=>pickFile('.srt,.vtt',f=>f.text().then(t=>{E.cues=parseSRT(t);cueEditor()}))),el('div',{id:'cues'}));
 
 function tab(name){document.querySelectorAll('header button[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hide',v.id!==name));closeMenu();if(name==='record'){ev.pause();ed.fit()}else sizeEdit()}
 document.querySelectorAll('header button[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 addEventListener('resize',()=>{ed.fit();sizeEdit()});
 scenes();bgMark();ed.fit();devices();
+/* ===== sound mode pickers, picture effects panels, collapsible sections, panel toggles ===== */
+const modeOpts=Object.entries(MODES).map(([k,m])=>[k,m.name]);
+const smode=sel(modeOpts,liveMode,v=>{liveMode=v;if(mics.mic&&micStream)connect('mic',micStream);toast('Sound mode: '+MODES[v].name)},'smode');
+[...$('#right').querySelectorAll('label')].find(l=>l.textContent.includes('Noise gate')).after(el('small',{textContent:'Sound mode (cleans background noise and echo, evens out and brightens the voice):'}),smode);
+
+function fxPanel(tgt){const box=el('div',{className:'fxbox'}),note=el('small'),rows={},
+  looks=sel(Object.keys(FXLOOKS).map(k=>[k,k]),'Natural (no effects)',null,tgt.id+'look');
+  const refresh=()=>{const p=tgt.get();note.textContent=tgt.note(p);box.classList.toggle('off',!p);for(const d of FXDEF)rows[d[0]].value=p?(p[d[0]]??d[4]):d[4]};
+  looks.onchange=()=>{const p=tgt.get();if(!p)return;tgt.before?.();for(const d of FXDEF)delete p[d[0]];Object.assign(p,FXLOOKS[looks.value]);refresh();tgt.after?.()};
+  box.append(note,el('small',{textContent:'Look (one click):'}),looks,btn('Reset all effects',()=>{FX.reset();const p=tgt.get();if(!p)return;tgt.before?.();for(const d of FXDEF)delete p[d[0]];looks.value='Natural (no effects)';refresh();tgt.after?.()}));
+  if(tgt.extra)box.append(tgt.extra);
+  for(const g of [...new Set(FXDEF.map(d=>d[6]))]){const det=el('details',{open:g==='Sharpness'},el('summary',{textContent:g}));
+    for(const d of FXDEF){if(d[6]!==g)continue;const lab=range(d[1],d[2],d[3],d[5],d[4],v=>{const p=tgt.get();if(!p)return;p[d[0]]=v;tgt.after?.()}),inp=lab.querySelector('input');inp.title='Double-click to reset';inp.ondblclick=()=>{inp.value=d[4];inp.oninput()};rows[d[0]]=inp;det.append(lab)}box.append(det)}
+  if(FX.init()===false)box.append(el('small',{textContent:'Picture effects need WebGL, which this browser or computer does not provide.'}));
+  refresh();return{el:box,refresh}}
+const recFx=fxPanel({id:'rfx',get:()=>ed.sel&&ed.sel.t==='live'?(ed.sel.fx||(ed.sel.fx={})):null,note:p=>p?'Effects for the selected video, screen or picture.':'Click a camera, screen or video in the picture first.',before:()=>ed.snap(),after:()=>ed.changed(),
+  extra:btn('Copy to every video source',()=>{const o=ed.sel;if(!o||o.t!=='live')return;ed.snap();ed.pg.objs.filter(x=>x.t==='live').forEach(x=>{x.fx={...(o.fx||{})}});ed.changed()})});
+const prevSel=ed.o.select;ed.o.select=o=>{prevSel?.(o);recFx.refresh()};$('#stage').addEventListener('pointerup',()=>setTimeout(recFx.refresh,0));
+[...$('#left').children].find(x=>x.textContent==='30 backgrounds').before(H4('Picture effects'),recFx.el);
+const editFx=fxPanel({id:'efx',get:()=>E.fx,note:()=>'Effects for the whole video you are editing. They are included when you export.'});
+const emode=sel(modeOpts,'off',v=>{E.mode=v;if(v!=='off'){E.noise=MODES[v].nr;$('#noise').value=E.noise}},'emode');
+[...$('#eleft').children].find(x=>x.textContent==='Sound').before(H4('Picture effects'),editFx.el);
+$('#noise').before(el('small',{textContent:'Sound mode:'}),emode);$('#noise').after(check('Even out the loudness (normalise)',false,v=>E.norm=v,'enorm'));
+
+/* collapsible sections: click a heading to fold it; the choice is remembered */
+const CLOSED={left:['Documents from your computer','Selected video','Picture effects'],eleft:[],right:[],eright:[]};
+function collapsible(id){const a=$('#'+id),out=[];let cur=null;
+  for(const k of [...a.children]){if(k.tagName==='H4'){let open=!CLOSED[id].includes(k.textContent);try{const s=localStorage.getItem('rs_sec_'+k.textContent);if(s!==null)open=s==='1'}catch(e){}
+      const d=el('details',{open},el('summary',{textContent:k.textContent}));d.addEventListener('toggle',()=>{try{localStorage.setItem('rs_sec_'+k.textContent,d.open?'1':'0')}catch(e){}});cur=d;out.push(d)}else if(cur)cur.append(k);else out.push(k)}
+  a.replaceChildren(...out)}
+['left','right','eleft','eright'].forEach(collapsible);
+const sideBtn=(txt,title,ids)=>el('button',{textContent:txt,title,className:'sidebtn',onclick:()=>{ids.forEach(i=>$(i).classList.toggle('hide'));setTimeout(()=>{ed.fit();sizeEdit()},30)}});
+$('header').append(sideBtn('◧ Left panel','Hide or show the left panel for a bigger picture',['#left','#eleft']),sideBtn('Right panel ◨','Hide or show the right panel for a bigger picture',['#right','#eright']));
 </script>
 </body>
 </html>
