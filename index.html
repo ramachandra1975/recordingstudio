@@ -3819,6 +3819,187 @@ try{if(localStorage.getItem('cmx_bd'))bd(true)}catch(e){}
     playGains.forEach(g => g.gain.value = playBoost);
   });
 })();
+<script>
+/* Automatic subtitles for the recording studio */
+(function () {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  let rec = null, active = false, enabled = true;
+  let recStart = 0, segStart = null;
+  let cues = [];
+  let hideTimer = null;
+
+  /* ---------- UI ---------- */
+  const cap = document.createElement('div');
+  cap.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:99998;' +
+    'max-width:80vw;background:rgba(0,0,0,.75);color:#fff;font:20px/1.4 sans-serif;padding:8px 16px;' +
+    'border-radius:8px;text-align:center;display:none;pointer-events:none';
+  document.body.appendChild(cap);
+
+  const ui = document.createElement('div');
+  ui.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:99999;background:#1e1e1e;color:#fff;' +
+    'font:12px sans-serif;padding:8px 10px;border-radius:8px;opacity:.92;width:210px';
+  ui.innerHTML =
+    '<div style="margin-bottom:6px"><b>💬 Subtitles</b> <span id="cmCount" style="opacity:.7">(0 lines)</span></div>' +
+    '<select id="cmLang" style="width:100%;margin-bottom:6px">' +
+      '<option value="en-IN">English (India)</option>' +
+      '<option value="en-US">English (US)</option>' +
+      '<option value="te-IN">Telugu</option>' +
+      '<option value="hi-IN">Hindi</option>' +
+      '<option value="ta-IN">Tamil</option>' +
+      '<option value="kn-IN">Kannada</option>' +
+      '<option value="ml-IN">Malayalam</option>' +
+      '<option value="mr-IN">Marathi</option>' +
+      '<option value="bn-IN">Bengali</option>' +
+      '<option value="gu-IN">Gujarati</option>' +
+      '<option value="ur-IN">Urdu</option>' +
+    '</select>' +
+    '<label style="display:block;margin-bottom:6px"><input type="checkbox" id="cmOn" checked> Auto subtitles on Record</label>' +
+    '<button id="cmManual" style="width:100%;margin-bottom:6px;padding:4px;cursor:pointer">Start captions (manual)</button>' +
+    '<div style="display:flex;gap:4px">' +
+      '<button id="cmSrt" style="flex:1;padding:4px;cursor:pointer">.srt</button>' +
+      '<button id="cmVtt" style="flex:1;padding:4px;cursor:pointer">.vtt</button>' +
+      '<button id="cmTxt" style="flex:1;padding:4px;cursor:pointer">.txt</button>' +
+    '</div>' +
+    '<div id="cmNote" style="margin-top:6px;color:#ffb74d"></div>';
+  document.body.appendChild(ui);
+
+  const $ = id => document.getElementById(id);
+  const note = t => { $('cmNote').textContent = t || ''; };
+  const count = () => { $('cmCount').textContent = '(' + cues.length + ' lines)'; };
+
+  if (!SR) {
+    note('Subtitles need Chrome or Edge. This browser does not support speech recognition.');
+  }
+
+  function caption(text, final) {
+    clearTimeout(hideTimer);
+    if (!text) { cap.style.display = 'none'; return; }
+    cap.textContent = text;
+    cap.style.opacity = final ? '1' : '.85';
+    cap.style.display = 'block';
+    hideTimer = setTimeout(() => { cap.style.display = 'none'; }, 4000);
+  }
+
+  /* ---------- Recognition ---------- */
+  function now() { return (Date.now() - recStart) / 1000; }
+
+  function launch() {
+    if (!active || !SR) return;
+    rec = new SR();
+    rec.lang = $('cmLang').value;
+    rec.continuous = true;
+    rec.interimResults = true;
+
+    rec.onresult = function (e) {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        const text = r[0].transcript.trim();
+        if (segStart === null) segStart = now();
+        if (r.isFinal) {
+          if (text) {
+            const end = Math.max(now(), segStart + 0.8);
+            cues.push({ start: segStart, end: end, text: text });
+            count();
+            caption(text, true);
+          }
+          segStart = null;
+        } else {
+          interim += ' ' + text;
+        }
+      }
+      if (interim.trim()) caption(interim.trim(), false);
+    };
+
+    rec.onerror = function (e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        active = false;
+        note('Speech recognition is blocked. Allow the microphone, and use Chrome or Edge.');
+      } else if (e.error === 'network') {
+        active = false;
+        note('Subtitles need an internet connection (and do not work in Brave).');
+      }
+    };
+
+    rec.onend = function () {
+      if (active) setTimeout(launch, 300);   // recognition stops by itself now and then
+    };
+
+    try { rec.start(); } catch (err) {}
+  }
+
+  function startCaptions() {
+    if (!SR || active) return;
+    active = true;
+    recStart = Date.now();
+    segStart = null;
+    cues = [];
+    count();
+    note('');
+    $('cmManual').textContent = 'Stop captions (manual)';
+    launch();
+  }
+
+  function stopCaptions() {
+    active = false;
+    $('cmManual').textContent = 'Start captions (manual)';
+    try { if (rec) rec.stop(); } catch (err) {}
+    setTimeout(() => caption(''), 1500);
+  }
+
+  /* ---------- Follow the studio's Record / Stop automatically ---------- */
+  if (window.MediaRecorder) {
+    const origStart = MediaRecorder.prototype.start;
+    const origStop = MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.start = function () {
+      const r = origStart.apply(this, arguments);
+      if (enabled) startCaptions();
+      return r;
+    };
+    MediaRecorder.prototype.stop = function () {
+      const r = origStop.apply(this, arguments);
+      if (active) stopCaptions();
+      return r;
+    };
+  }
+
+  $('cmOn').addEventListener('change', e => { enabled = e.target.checked; });
+  $('cmManual').addEventListener('click', () => { active ? stopCaptions() : startCaptions(); });
+  $('cmLang').addEventListener('change', () => {
+    if (active) { try { rec.stop(); } catch (err) {} }   // restarts with the new language
+  });
+
+  /* ---------- Export ---------- */
+  function pad(n, w) { return String(n).padStart(w, '0'); }
+  function stamp(sec, sep) {
+    const ms = Math.round(sec * 1000);
+    return pad(Math.floor(ms / 3600000), 2) + ':' + pad(Math.floor(ms / 60000) % 60, 2) + ':' +
+           pad(Math.floor(ms / 1000) % 60, 2) + sep + pad(ms % 1000, 3);
+  }
+  function save(name, text, type) {
+    if (!cues.length) { note('No subtitles yet. Record something first.'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  $('cmSrt').addEventListener('click', () => {
+    save('subtitles.srt', cues.map((c, i) =>
+      (i + 1) + '\n' + stamp(c.start, ',') + ' --> ' + stamp(c.end, ',') + '\n' + c.text + '\n').join('\n'),
+      'application/x-subrip');
+  });
+  $('cmVtt').addEventListener('click', () => {
+    save('subtitles.vtt', 'WEBVTT\n\n' + cues.map(c =>
+      stamp(c.start, '.') + ' --> ' + stamp(c.end, '.') + '\n' + c.text + '\n').join('\n'), 'text/vtt');
+  });
+  $('cmTxt').addEventListener('click', () => {
+    save('transcript.txt', cues.map(c => c.text).join('\n'), 'text/plain');
+  });
+})();
 </script>
- </body>
+</body>
 </html>
