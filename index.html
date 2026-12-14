@@ -3627,128 +3627,70 @@ b2.onclick=function(){bd(!bdon)};
 try{if(localStorage.getItem('cmx_bd'))bd(true)}catch(e){}
 })();
 </script>
-  /* Voice boost + speaker-independent recording + auto output switching */
+/* Microphone permission helper: shows the browser's Allow/Block pop-up on request */
 (function () {
   const md = navigator.mediaDevices;
-  if (!md) return;
+  if (!md || !md.getUserMedia) return;
 
-  let boost = 2.5;            // default mic boost (1 = normal, up to 6)
-  let playBoost = 1.5;        // default playback boost
-  const micGains = new Set();
-  const playGains = new Set();
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:100000;' +
+    'background:#1e1e1e;color:#fff;font:14px sans-serif;padding:10px 14px;border-radius:8px;' +
+    'box-shadow:0 2px 10px rgba(0,0,0,.4);max-width:90vw;text-align:center;display:none';
+  const msg = document.createElement('span');
+  const btn = document.createElement('button');
+  btn.textContent = 'Enable Microphone';
+  btn.style.cssText = 'margin-left:10px;padding:6px 12px;border:0;border-radius:6px;' +
+    'background:#2e7d32;color:#fff;cursor:pointer;font-size:14px';
+  bar.appendChild(msg);
+  bar.appendChild(btn);
+  document.body.appendChild(bar);
 
-  // ---------- 1. Mic boost: mic -> highpass -> compressor -> gain -> limiter ----------
-  const origGUM = md.getUserMedia.bind(md);
-  md.getUserMedia = async function (constraints) {
-    if (!constraints || !constraints.audio) return origGUM(constraints);
+  function show(text, showBtn) {
+    msg.textContent = text;
+    btn.style.display = showBtn ? 'inline-block' : 'none';
+    bar.style.display = 'block';
+  }
+  function hide() { bar.style.display = 'none'; }
 
-    const a = constraints.audio === true ? {} : constraints.audio;
-    const raw = await origGUM(Object.assign({}, constraints, {
-      audio: Object.assign({}, a, {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false
-      })
-    }));
+  function blockedHelp() {
+    show('Microphone is blocked for this site. Click the lock icon in the address bar, ' +
+         'set Microphone to Allow, then reload the page.', false);
+  }
 
+  // Clicking the button triggers the browser's own Allow / Block pop-up
+  btn.addEventListener('click', async function () {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
-
-      const src = ctx.createMediaStreamSource(raw);
-
-      const hp = ctx.createBiquadFilter();           // removes low rumble
-      hp.type = 'highpass';
-      hp.frequency.value = 80;
-
-      const comp = ctx.createDynamicsCompressor();   // evens out loud/soft speech
-      comp.threshold.value = -30;
-      comp.knee.value = 20;
-      comp.ratio.value = 6;
-      comp.attack.value = 0.003;
-      comp.release.value = 0.25;
-
-      const gain = ctx.createGain();                 // the boost
-      gain.gain.value = boost;
-      micGains.add(gain);
-
-      const limiter = ctx.createDynamicsCompressor(); // prevents distortion
-      limiter.threshold.value = -3;
-      limiter.knee.value = 0;
-      limiter.ratio.value = 20;
-      limiter.attack.value = 0.001;
-      limiter.release.value = 0.1;
-
-      const dest = ctx.createMediaStreamDestination(); // NOT connected to speakers
-      src.connect(hp).connect(comp).connect(gain).connect(limiter).connect(dest);
-
-      // make sure stopping the processed stream also releases the real mic
-      dest.stream.getAudioTracks().forEach(t => {
-        const stop = t.stop.bind(t);
-        t.stop = () => { stop(); raw.getTracks().forEach(r => r.stop()); ctx.close().catch(()=>{}); micGains.delete(gain); };
-      });
-      return dest.stream;
+      const s = await md.getUserMedia({ audio: true });
+      s.getTracks().forEach(t => t.stop());      // permission only, release the mic
+      hide();
     } catch (e) {
-      console.warn('Voice boost unavailable, using raw mic', e);
-      return raw;
+      if (e.name === 'NotAllowedError') blockedHelp();
+      else if (e.name === 'NotFoundError') show('No microphone found. Check Windows Sound settings > Input.', false);
+      else if (e.name === 'NotReadableError') show('Microphone is in use by another app. Close it and try again.', true);
+      else show('Microphone error: ' + e.name, true);
     }
-  };
+  });
 
-  // ---------- 2. Playback boost + follow the active output device ----------
-  let pCtx;
-  const wired = new WeakSet();
-  function wire(el) {
-    if (wired.has(el)) return;
+  // Check the current state and show the right message
+  async function check() {
+    if (!navigator.permissions || !navigator.permissions.query) {
+      show('Click to enable the microphone for recording.', true);
+      return;
+    }
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      pCtx = pCtx || new AC();
-      const s = pCtx.createMediaElementSource(el);
-      const g = pCtx.createGain();
-      g.gain.value = playBoost;
-      playGains.add(g);
-      s.connect(g).connect(pCtx.destination);
-      wired.add(el);
-    } catch (e) { /* element already used by the app's own audio graph */ }
-  }
-  document.addEventListener('play', e => {
-    if (e.target && (e.target.tagName === 'AUDIO' || e.target.tagName === 'VIDEO')) {
-      wire(e.target);
-      if (pCtx && pCtx.state === 'suspended') pCtx.resume();
+      const p = await navigator.permissions.query({ name: 'microphone' });
+      const apply = () => {
+        if (p.state === 'granted') hide();
+        else if (p.state === 'denied') blockedHelp();
+        else show('Allow the microphone to record your voice.', true);   // state is "prompt"
+      };
+      apply();
+      p.onchange = apply;
+    } catch (e) {
+      show('Click to enable the microphone for recording.', true);
     }
-  }, true);
-
-  async function rerouteOutput() {
-    try { if (pCtx) { if (pCtx.state === 'suspended') await pCtx.resume(); if (pCtx.setSinkId) await pCtx.setSinkId(''); } } catch (e) {}
-    document.querySelectorAll('audio, video').forEach(async el => {
-      try { if (el.setSinkId) await el.setSinkId('default'); } catch (e) {}
-    });
   }
-  md.addEventListener('devicechange', rerouteOutput);   // external speakers plugged in
-  ['click', 'touchstart', 'keydown'].forEach(evt =>
-    document.addEventListener(evt, rerouteOutput, { passive: true }));
-
-  // ---------- 3. Small control panel ----------
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99999;background:#1e1e1e;color:#fff;' +
-    'font:12px sans-serif;padding:8px 10px;border-radius:8px;opacity:.92;max-width:220px';
-  panel.innerHTML =
-    '<div>🎤 Mic boost: <b id="cmMicV">' + boost.toFixed(1) + '×</b></div>' +
-    '<input id="cmMic" type="range" min="1" max="6" step="0.1" value="' + boost + '" style="width:100%">' +
-    '<div style="margin-top:6px">🔊 Playback boost: <b id="cmPlayV">' + playBoost.toFixed(1) + '×</b></div>' +
-    '<input id="cmPlay" type="range" min="1" max="4" step="0.1" value="' + playBoost + '" style="width:100%">';
-  document.body.appendChild(panel);
-
-  document.getElementById('cmMic').addEventListener('input', e => {
-    boost = parseFloat(e.target.value);
-    document.getElementById('cmMicV').textContent = boost.toFixed(1) + '×';
-    micGains.forEach(g => g.gain.value = boost);
-  });
-  document.getElementById('cmPlay').addEventListener('input', e => {
-    playBoost = parseFloat(e.target.value);
-    document.getElementById('cmPlayV').textContent = playBoost.toFixed(1) + '×';
-    playGains.forEach(g => g.gain.value = playBoost);
-  });
+  check();
 })();
 </script>
 </body>
