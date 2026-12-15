@@ -4455,6 +4455,154 @@ try{if(localStorage.getItem('cmx_bd'))bd(true)}catch(e){}
     config: CFG
   };
 })();
+<!-- ===== Cultural Musings Live Captions v1. Paste ONCE, just before </body>. Works on any site (Chrome or Edge). ===== -->
+<style>
+#cc-btn{position:fixed;right:14px;bottom:14px;z-index:2147483000;font:600 13px "Segoe UI",Arial,sans-serif;padding:9px 14px;border:0;border-radius:22px;background:#1f2937;color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#cc-btn.on{background:#c50f1f}
+#cc-btn i{display:none;width:8px;height:8px;border-radius:50%;background:#fff;margin-left:7px;animation:ccb 1s infinite}
+#cc-btn.on i{display:inline-block}
+@keyframes ccb{50%{opacity:.2}}
+#cc-panel{position:fixed;right:14px;bottom:62px;width:min(340px,94vw);max-height:80vh;overflow:auto;display:none;background:#fff;color:#201f1e;border:1px solid #c8c6c4;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.3);font:12px "Segoe UI",Arial,sans-serif;z-index:2147483000}
+#cc-panel.open{display:block}
+#cc-panel *{box-sizing:border-box}
+#cc-panel .h{display:flex;align-items:center;background:#1f2937;color:#fff;padding:8px 10px;font-weight:600}
+#cc-panel .h span{flex:1}
+#cc-panel .b{padding:8px 10px}
+#cc-panel label{display:flex;align-items:center;gap:6px;margin:4px 0}
+#cc-panel button,#cc-panel select{font:inherit;padding:4px 8px;border:1px solid #8a8886;border-radius:4px;background:#fff;color:#201f1e;cursor:pointer}
+#cc-panel button:hover{background:#eef3fb}
+#cc-panel .h button{background:#c50f1f;border-color:#c50f1f;color:#fff;font-weight:700}
+#cc-panel .row{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;align-items:center}
+#cc-go.on{background:#c50f1f;color:#fff;border-color:#c50f1f}
+#cc-st{font-size:11px;color:#605e5c;margin:6px 0;min-height:14px}
+#cc-list{max-height:170px;overflow:auto;border:1px solid #e1dfdd;border-radius:4px;padding:4px;background:#fafafa}
+#cc-list .c{display:flex;gap:6px;padding:2px 0;border-bottom:1px solid #eee}
+#cc-list .c b{color:#605e5c;font-weight:600;min-width:44px}
+#cc-list .c span{flex:1;outline:none}
+#cc-cap{position:fixed;left:50%;transform:translateX(-50%);max-width:84vw;z-index:2147482999;text-align:center;pointer-events:none;font:600 var(--cc-fs,26px)/1.4 "Segoe UI",Arial,sans-serif;color:#fff;text-shadow:0 2px 4px #000;display:none}
+#cc-cap span{background:rgba(0,0,0,.74);padding:2px 10px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#cc-cap .i{opacity:.75;font-style:italic}
+@media print{#cc-btn,#cc-panel,#cc-cap{display:none!important}}
+</style>
+<script>
+(function(){
+if(window.__CC_V1)return;window.__CC_V1=1;
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var LS={get:function(k,d){try{var v=localStorage.getItem('cc_'+k);return v===null?d:v}catch(e){return d}},set:function(k,v){try{localStorage.setItem('cc_'+k,v)}catch(e){}}};
+var LANGS=[['English (India)','en-IN'],['English (US)','en-US'],['English (UK)','en-GB'],['Hindi','hi-IN'],['Telugu','te-IN'],['Tamil','ta-IN'],['Kannada','kn-IN'],['Malayalam','ml-IN'],['Marathi','mr-IN'],['Bengali','bn-IN'],['Gujarati','gu-IN'],['Punjabi','pa-Guru-IN'],['Urdu','ur-IN'],['Spanish','es-ES'],['French','fr-FR'],['German','de-DE'],['Italian','it-IT'],['Portuguese (Brazil)','pt-BR'],['Japanese','ja-JP'],['Korean','ko-KR'],['Chinese (Mandarin)','zh-CN'],['Arabic','ar-SA'],['Russian','ru-RU'],['Indonesian','id-ID']];
+var nl=(navigator.language||'en-IN'),defLang=(LANGS.filter(function(l){return l[1].toLowerCase()===nl.toLowerCase()})[0]||['','en-IN'])[1];
+var st={active:false,recording:false,paused:false,auto:LS.get('auto','1')==='1',ov:LS.get('ov','1')==='1',clr:LS.get('clr','1')==='1',fs:+LS.get('fs',26)||26,pos:LS.get('pos','bottom'),lang:LS.get('lang',defLang),
+ t0:0,pausedTot:0,p0:0,uStart:null,cues:[],rec:null,fails:0,autoStarted:false,hideT:null};
+var el={};
+function $(id){return document.getElementById(id)}
+function now(){return Math.max(0,(Date.now()-st.t0-st.pausedTot)/1000)}
+function p2(n){return String(n).padStart(2,'0')}
+function ts(t,sep){var ms=Math.round(t*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return p2(h)+':'+p2(m)+':'+p2(s)+sep+String(ms%1000).padStart(3,'0')}
+function esc(x){return String(x).replace(/[&<>"]/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]})}
+function status(m){if(el.st)el.st.textContent=m||''}
+function chunk(t,n){var o=[],c='';t.split(' ').forEach(function(x){if((c+' '+x).trim().length>n&&c){o.push(c);c=x}else c=(c+' '+x).trim()});if(c)o.push(c);return o}
+function two(t){if(t.length<=42)return t;var mid=Math.floor(t.length/2),a=t.lastIndexOf(' ',mid),b=t.indexOf(' ',mid),i=(a<0||(b>=0&&b-mid<mid-a))?b:a;return i<0?t:t.slice(0,i)+'\n'+t.slice(i+1)}
+function srt(){return st.cues.map(function(c,i){return (i+1)+'\n'+ts(c.s,',')+' --> '+ts(c.e,',')+'\n'+two(c.t)+'\n'}).join('\n')}
+function vtt(){return 'WEBVTT\n\n'+st.cues.map(function(c){return ts(c.s,'.')+' --> '+ts(c.e,'.')+'\n'+two(c.t)+'\n'}).join('\n')}
+function txt(){return st.cues.map(function(c){return '['+ts(c.s,'.').slice(3,8)+'] '+c.t}).join('\n')}
+function download(name,text,type){var b=new Blob([text],{type:type+';charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+function stamp(){var d=new Date();return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes())}
+function layoutCap(){el.cap.style.setProperty('--cc-fs',st.fs+'px');el.cap.style.bottom=st.pos==='bottom'?'90px':'auto';el.cap.style.top=st.pos==='top'?'24px':'auto'}
+function showCap(finalText,interim){
+ if(!st.ov){el.cap.style.display='none';return}
+ var h='';if(finalText)h+='<span>'+esc(finalText)+'</span>';if(interim)h+=(h?'<br>':'')+'<span class="i">'+esc(interim)+'</span>';
+ el.cap.innerHTML=h;el.cap.style.display=h?'block':'none';layoutCap();
+ clearTimeout(st.hideT);if(h&&!interim)st.hideT=setTimeout(function(){el.cap.style.display='none'},4000)}
+function render(){
+ el.list.innerHTML=st.cues.map(function(c,i){return '<div class="c"><b>'+ts(c.s,'.').slice(3,8)+'</b><span contenteditable="true" data-i="'+i+'">'+esc(c.t)+'</span></div>'}).join('')||'<div style="color:#888;padding:4px">Captions will appear here as you speak. You can edit the text before downloading.</div>';
+ el.list.scrollTop=el.list.scrollHeight}
+function addCue(tx){tx=String(tx).replace(/\s+/g,' ').trim();if(!tx)return;
+ var e=now(),est=Math.max(1,tx.length*.065),s=st.uStart!=null?st.uStart:Math.max(0,e-est);st.uStart=null;
+ var last=st.cues.length?st.cues[st.cues.length-1].e:0;if(s<last)s=last;if(e-s<1)e=s+1;
+ var parts=chunk(tx,84),a=s;parts.forEach(function(p){var d=(e-s)*p.length/tx.length;st.cues.push({s:a,e:a+d,t:p});a+=d});
+ render();showCap(parts.slice(-1)[0],'')}
+function run(){
+ if(!st.active||st.paused)return;
+ var r=new SR();st.rec=r;r.continuous=true;r.interimResults=true;r.lang=st.lang;r.maxAlternatives=1;
+ r.onresult=function(e){st.fails=0;var interim='';
+  for(var i=e.resultIndex;i<e.results.length;i++){var x=e.results[i],tx=x[0].transcript;if(x.isFinal)addCue(tx);else interim+=tx}
+  if(interim){if(st.uStart==null)st.uStart=now();showCap('',interim)}};
+ r.onerror=function(e){var c=e&&e.error;
+  if(c==='not-allowed'||c==='service-not-allowed'){st.active=false;status('The microphone is blocked for this site. Click the padlock in the address bar, allow Microphone, then press Start captions.')}
+  else if(c==='audio-capture'){st.active=false;status('No microphone was found.')}
+  else if(c==='language-not-supported'){st.active=false;status('This browser does not support that language for captions.')}
+  else if(c==='network'){if(++st.fails>5){st.active=false;status('The speech service could not be reached. Check your internet connection.')}else status('Reconnecting to the speech service...')}
+  ui()};
+ r.onend=function(){if(st.active&&!st.paused)setTimeout(run,300);else ui()};
+ try{r.start();status('Listening in '+st.lang+'...')}catch(x){setTimeout(run,600)}}
+function start(fromRecorder){
+ if(!SR){status('This browser cannot do live captions. Use Google Chrome or Microsoft Edge.');return false}
+ if(st.active)return true;
+ if(st.recording)st.t0=st.recT0;else if(!st.cues.length||!st.t0){st.t0=Date.now();st.pausedTot=0}
+ st.active=true;st.fails=0;ui();run();return true}
+function stop(){st.active=false;try{if(st.rec){st.rec.onend=null;st.rec.stop()}}catch(e){}st.rec=null;st.uStart=null;showCap('','');status(st.cues.length?'Captions stopped. '+st.cues.length+' lines ready to download.':'Captions stopped.');ui()}
+function ui(){el.btn.classList.toggle('on',st.active);el.go.classList.toggle('on',st.active);el.go.textContent=st.active?'Stop captions':'Start captions'}
+/* --- follow the recorder automatically --- */
+function onRecStart(){st.recording=true;st.recT0=Date.now();st.pausedTot=0;st.paused=false;
+ if(st.auto){if(st.clr){st.cues=[];render()}if(st.active){try{st.rec&&(st.rec.onend=null,st.rec.stop())}catch(e){}st.active=false}st.t0=st.recT0;st.autoStarted=true;start(true)}}
+function onRecStop(){st.recording=false;st.paused=false;if(st.autoStarted){st.autoStarted=false;stop()}}
+function onRecPause(){st.paused=true;st.p0=Date.now();try{st.rec&&st.rec.stop()}catch(e){}}
+function onRecResume(){if(st.paused){st.pausedTot+=Date.now()-st.p0;st.paused=false;if(st.active)run()}}
+if(window.MediaRecorder&&!MediaRecorder.prototype.__ccHooked){
+ var P=MediaRecorder.prototype,o={start:P.start,stop:P.stop,pause:P.pause,resume:P.resume};
+ P.start=function(){try{onRecStart()}catch(e){}return o.start.apply(this,arguments)};
+ P.stop=function(){try{onRecStop()}catch(e){}return o.stop.apply(this,arguments)};
+ P.pause=function(){try{onRecPause()}catch(e){}return o.pause.apply(this,arguments)};
+ P.resume=function(){try{onRecResume()}catch(e){}return o.resume.apply(this,arguments)};
+ P.__ccHooked=true}
+/* --- show saved captions while a recording plays back --- */
+document.addEventListener('timeupdate',function(e){if(st.active||!st.cues.length||!st.ov)return;var m=e.target;if(!m||m.currentTime===undefined||m.id==='cc-x')return;
+ var t=m.currentTime,c=st.cues.filter(function(x){return t>=x.s&&t<=x.e})[0];showCap(c?c.t:'','')},true);
+document.addEventListener('ended',function(e){if(!st.active)showCap('','')},true);
+/* --- interface --- */
+function build(){
+ if($('cc-btn'))return;
+ el.btn=document.createElement('button');el.btn.id='cc-btn';el.btn.type='button';el.btn.innerHTML='CC<i></i>';el.btn.title='Live captions';
+ el.panel=document.createElement('div');el.panel.id='cc-panel';
+ el.panel.innerHTML='<div class="h"><span>Live captions</span><button data-a="x" title="Close">&times;</button></div><div class="b">'+
+ '<label>Language <select data-k="lang">'+LANGS.map(function(l){return '<option value="'+l[1]+'"'+(l[1]===st.lang?' selected':'')+'>'+l[0]+'</option>'}).join('')+'</select></label>'+
+ '<label><input type="checkbox" data-k="auto"'+(st.auto?' checked':'')+'> Start automatically when a recording starts</label>'+
+ '<label><input type="checkbox" data-k="ov"'+(st.ov?' checked':'')+'> Show captions on screen</label>'+
+ '<label><input type="checkbox" data-k="clr"'+(st.clr?' checked':'')+'> Clear the text when a new recording starts</label>'+
+ '<label>Size <input type="range" min="16" max="56" value="'+st.fs+'" data-k="fs"></label>'+
+ '<label>Position <select data-k="pos"><option value="bottom"'+(st.pos==='bottom'?' selected':'')+'>Bottom</option><option value="top"'+(st.pos==='top'?' selected':'')+'>Top</option></select></label>'+
+ '<div class="row"><button id="cc-go" data-a="go">Start captions</button><button data-a="clear">Clear</button></div>'+
+ '<div class="row">Download: <button data-a="srt">.srt</button><button data-a="vtt">.vtt</button><button data-a="txt">.txt</button><button data-a="copy">Copy</button></div>'+
+ '<div id="cc-st"></div><div id="cc-list"></div>'+
+ '<div style="font-size:10px;color:#7a7a7a;margin-top:6px">Captions use your browser&rsquo;s speech service (Chrome or Edge, internet needed). Times follow the recording clock; if you trim the audio later, adjust the file.</div></div>';
+ el.cap=document.createElement('div');el.cap.id='cc-cap';
+ document.body.appendChild(el.cap);document.body.appendChild(el.panel);document.body.appendChild(el.btn);
+ el.st=$('cc-st');el.list=$('cc-list');el.go=$('cc-go');
+ el.btn.addEventListener('click',function(){el.panel.classList.toggle('open')});
+ el.panel.addEventListener('click',function(e){var b=e.target.closest('button[data-a]');if(!b)return;var a=b.dataset.a;
+  if(a==='x')el.panel.classList.remove('open');
+  else if(a==='go'){st.active?stop():start(false)}
+  else if(a==='clear'){st.cues=[];st.uStart=null;render();showCap('','');status('Cleared.')}
+  else if(a==='copy'){var t=txt();if(!t){status('Nothing to copy yet.');return}(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){status('Transcript copied.')},function(){download('transcript-'+stamp()+'.txt',t,'text/plain')})}
+  else{if(!st.cues.length){status('No captions yet. Speak after pressing Start captions, or record something.');return}
+   if(a==='srt')download('captions-'+stamp()+'.srt',srt(),'application/x-subrip');
+   if(a==='vtt')download('captions-'+stamp()+'.vtt',vtt(),'text/vtt');
+   if(a==='txt')download('transcript-'+stamp()+'.txt',txt(),'text/plain')}});
+ el.panel.addEventListener('change',function(e){var k=e.target.dataset.k;if(!k)return;var v=e.target.type==='checkbox'?e.target.checked:e.target.value;
+  if(k==='lang'){st.lang=v;LS.set('lang',v);if(st.active){try{st.rec.onend=null;st.rec.stop()}catch(x){}run()}}
+  else if(k==='auto'){st.auto=v;LS.set('auto',v?'1':'0')}
+  else if(k==='ov'){st.ov=v;LS.set('ov',v?'1':'0');if(!v)el.cap.style.display='none'}
+  else if(k==='clr'){st.clr=v;LS.set('clr',v?'1':'0')}
+  else if(k==='pos'){st.pos=v;LS.set('pos',v);layoutCap()}});
+ el.panel.addEventListener('input',function(e){var k=e.target.dataset&&e.target.dataset.k;if(k==='fs'){st.fs=+e.target.value;LS.set('fs',st.fs);layoutCap();showCap('Sample caption text','')}});
+ el.list.addEventListener('input',function(e){var i=e.target.dataset&&e.target.dataset.i;if(i!==undefined&&st.cues[i])st.cues[i].t=e.target.textContent});
+ render();ui();layoutCap();
+ if(!SR)status('This browser cannot do live captions. Use Google Chrome or Microsoft Edge.');
+}
+window.CCaptions={start:function(){return start(false)},stop:stop,srt:srt,vtt:vtt,text:txt,cues:function(){return st.cues}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+console.log('[Live Captions v1] ready. Speech recognition available:',!!SR);
+})();
 </script>
   </body>
 </html>
